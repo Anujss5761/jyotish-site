@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a3fa8">
+<title>My account | Jyotish Kundli</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/lib/astronomy.browser.min.js"></script>
+<script src="/lib/jspdf.umd.min.js"></script>
+<script src="/lib/jspdf.plugin.autotable.min.js"></script>
+</head><body>
+<div id="need-server" role="alert" style="margin:12px;padding:12px 14px;background:#fff3cd;color:#3d2c00;border:1px solid #e0b84c;border-radius:10px;font:15px/1.5 system-ui,sans-serif"><b>This page needs the website server.</b> Opening the HTML file directly can’t load the styles, scripts or data. In VS Code’s terminal, inside the project folder, run <code>npm install</code> once, then <code>npm start</code>, and open <a href="http://localhost:3000">http://localhost:3000</a>. On the internet, use your Render link.</div>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+<aside class="side" aria-label="Sidebar">
+<a class="brand" href="/app.html"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli</span></a>
+<nav class="side-nav" aria-label="Main">
+<button type="button" data-v="home" data-t="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Home</span></button>
+<button type="button" data-v="kundli" data-t="My kundli"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 3l18 18M21 3 3 21"/></svg><span>My kundli</span></button>
+<button type="button" id="go-todo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span>Daily checklist</span></button>
+<button type="button" data-v="prog" data-t="Progress"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></button>
+<button type="button" data-v="astro" data-t="Astrologers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/></svg><span>Astrologers</span></button>
+<button type="button" data-v="req" data-t="Requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg><span>Requests</span><span class="nav-badge" id="reqbadge" hidden></span></button>
+<button type="button" data-v="pay" data-t="Payments"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>Payments</span></button>
+<button type="button" data-v="acct" data-t="Account"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></button>
+</nav>
+<div class="side-foot"><div class="av sm" data-initials aria-hidden="true"></div><div class="who"><b data-who></b><span class="small mut">Member</span></div><button type="button" class="icon-btn" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></div>
+</aside>
+<div class="body">
+<header class="bar">
+<a class="brand" href="/app.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli</span></a>
+<form class="search" id="gsearch" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><label class="vh" for="gq">Search astrologers</label><input id="gq" type="search" placeholder="Search astrologers by name, language or specialty"></form>
+<button type="button" class="btn-ghost hide-sm" data-goto="astro">Find astrologer</button>
+<button type="button" class="hide-sm" data-goto="kundli"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New kundli</button>
+<div class="lang-sw" role="group" aria-label="Language" translate="no"><button type="button" data-lang="en" aria-pressed="true" title="English">EN</button><button type="button" data-lang="hi" aria-pressed="false" title="हिन्दी">हिं</button></div>
+<button type="button" class="icon-btn bar-out" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button>
+</header>
+<main id="main" class="content">
+<section id="v-home" class="view">
+<h1 id="hello">Welcome</h1>
+<p class="lead" id="today"></p>
+<div class="dash">
+<section class="card" id="c-outlook" aria-labelledby="h-outlook"><div class="card-hd"><h2 id="h-outlook">Today’s outlook</h2><button type="button" class="link" data-goto="kundli">Details</button></div><div id="outlook-body"><p class="small mut">Loading your chart…</p></div></section>
+<section class="card" id="c-check" aria-labelledby="h-check"><div class="card-hd"><h2 id="h-check">Daily checklist</h2><span class="small mut" id="check-count"></span></div><div id="check-body"><p class="small mut">Loading…</p></div></section>
+<section class="card" id="c-consult" aria-labelledby="h-consult"><div class="card-hd"><h2 id="h-consult">Consultation</h2><span id="consult-badge"></span></div><div id="consult-body"><p class="small mut">Loading…</p></div></section>
+</div>
+<section aria-labelledby="h-fa"><div class="card-hd" style="margin-top:32px"><h2 id="h-fa">Astrologers for you</h2><button type="button" class="link" data-goto="astro">See all</button></div>
+<div class="grid" id="homeastro" style="margin-top:14px"></div></section>
+<section aria-labelledby="h-fam"><div class="card-hd" style="margin-top:32px"><h2 id="h-fam">Family profiles</h2></div><div id="fam"></div></section>
+</section>
+<section id="v-kundli" class="view narrow" hidden>
+<p id="syncmsg" class="small err" aria-live="polite"></p>
+<nav id="nv" aria-label="Sections"></nav>
+<h1>My kundli</h1>
+<p class="lead">Enter birth details to get a Vedic chart (sidereal, Lahiri ayanamsa), daily outlook, remedies and answers to common questions. The chart is calculated on your device, and saved profiles and checklist progress are stored in your account.</p>
+<section class="card" id="profile"><form id="f" autocomplete="off">
+<label>Name<input id="n" required></label>
+<div class="row"><label>Gender<select id="g"><option>Male</option><option>Female</option><option>Other</option></select></label>
+<label>Date of birth<input id="d" type="date" required></label></div>
+<div class="row"><label>Time of birth<input id="t" type="time" required></label>
+<label>Place of birth<input id="p" list="cl" placeholder="Type a city" required><datalist id="cl"></datalist></label></div>
+<div class="row3"><label>Latitude<input id="la" type="number" step="any" required></label><label>Longitude<input id="lo" type="number" step="any" required></label><label>UTC offset<input id="tz" type="number" step="0.25" value="5.5" required></label></div>
+<p class="mut small">Choose a listed city to fill coordinates, or type latitude and longitude yourself (east and north are positive). The rising sign changes about every two hours, so an accurate birth time matters.</p>
+<button type="submit">Calculate my chart</button>
+<div class="row"><button type="button" id="sp" class="gh">Save profile</button><button type="button" id="rf" class="gh">Reset form</button></div>
+<label>Saved profiles<select id="pf"><option value="">None saved yet</option></select></label>
+<button type="button" id="dp" class="gh">Delete selected profile</button>
+<p class="mut small" id="pm" aria-live="polite"></p></form></section>
+<div id="out" aria-live="polite"></div>
+<p class="small mut" style="margin-top:24px">For reflection and entertainment. Dasha dates are traditional periods, not predictions of exact events, and nothing here is medical, legal or financial advice. Please make big decisions on practical grounds.</p>
+</section>
+<section id="v-prog" class="view" hidden>
+<h1>Progress</h1>
+<p class="lead">Your daily remedy checklist is saved every day. See how consistently you complete it and where you can improve.</p>
+<div class="toolbar" id="prog-pick-wrap" hidden><label for="prog-pick" style="margin:0">Profile</label><select id="prog-pick"></select></div>
+<div id="prog-empty"></div>
+<div id="prog-body" hidden>
+<div class="tiles" id="prog-tiles"></div>
+<p class="small mut" id="prog-insight" style="margin:4px 0 0"></p>
+<section class="card" aria-labelledby="h-heat"><div class="card-hd"><h2 id="h-heat">Last 12 weeks</h2><span class="small mut" id="heat-sum"></span></div>
+<div class="heat-wrap"><div class="heat-days" aria-hidden="true"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span></div><div class="heat" id="heat" role="img"></div></div>
+<div class="legend" aria-hidden="true"><span>Less</span><span class="hc l1"></span><span class="hc l2"></span><span class="hc l3"></span><span class="hc l4"></span><span>More</span><span class="hc l0" style="margin-left:14px"></span><span>Not opened</span></div></section>
+<section class="card" aria-labelledby="h-trend"><div class="card-hd"><h2 id="h-trend">Daily completion, last 30 days</h2><span class="small mut">Dashed line: 70% goal</span></div><div class="fig" id="trend" role="img"></div></section>
+<div class="row"><section class="card" aria-labelledby="h-grp"><h2 id="h-grp" style="margin-top:0">By time of day</h2><p class="small mut" style="margin:0 0 12px">Last 30 days</p><div class="meters" id="grp"></div></section>
+<section class="card" aria-labelledby="h-wd"><h2 id="h-wd" style="margin-top:0">By weekday</h2><p class="small mut" style="margin:0 0 12px">Average completion, last 12 weeks</p><div class="meters" id="wd"></div></section></div>
+<h2>Day by day</h2>
+<div class="card sc"><table><thead><tr><th>Date</th><th>Done</th><th>Completion</th><th>Tasks completed</th></tr></thead><tbody id="hist-body"></tbody></table></div>
+<p class="small mut">The list of ticked tasks is kept for 45 days. Daily totals are kept for 2 years.</p>
+</div>
+</section>
+<section id="v-astro" class="view" hidden>
+<h1>Astrologers</h1>
+<p class="lead">Every astrologer here has been reviewed by the site admin. Send a request with your preferred time. When the astrologer accepts, you pay securely online, and then you both see each other’s contact details.</p>
+<div class="toolbar"><label class="vh" for="aq">Search astrologers</label><input id="aq" type="search" placeholder="Search by name, language, city or specialty"></div>
+<div id="alist"><p class="mut">Loading…</p></div>
+</section>
+<section id="v-req" class="view narrow" hidden>
+<h1>My requests</h1>
+<p class="lead">Track each consultation from request to payment and completion.</p>
+<div id="paydone"></div><p id="paymsg" class="small err" aria-live="polite"></p>
+<div id="rlist"><p class="mut">Loading…</p></div>
+</section>
+<section id="v-pay" class="view narrow" hidden>
+<h1>Payments</h1>
+<p class="lead">Pay with Google Pay, PhonePe, Paytm or any UPI app, or by card, net banking or wallet. Payments are processed securely by Razorpay. Your card or UPI details never reach this website.</p>
+<p class="small mut">See our <a href="/refund-policy">refund policy</a>, <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>, or <a href="/contact">contact us</a>.</p>
+<div class="tiles" id="ptiles"></div>
+<div class="card sc"><table><thead><tr><th>Date</th><th>Astrologer</th><th class="num">Amount</th><th>Method</th><th>Status</th><th>Payment ID</th></tr></thead><tbody id="pbody"></tbody></table></div>
+</section>
+<section id="v-acct" class="view narrow" hidden>
+<h1>Account</h1>
+<p class="lead">Manage your details, password and payment history.</p>
+<div class="card"><h2>Payment history</h2><p class="small mut">See every payment and refund for your consultations.</p><button type="button" class="btn-s btn-ghost" data-goto="pay">Open payments</button></div>
+<div class="card"><h2>Your details</h2>
+<label>Full name<input id="un" maxlength="80" autocomplete="name"></label>
+<label>Email<input id="ue" disabled></label>
+<p class="small mut" id="usince"></p>
+<button type="button" id="usave" class="btn-s">Save details</button><p id="umsg" class="small" aria-live="polite"></p></div>
+<div class="card"><h2>Change password</h2>
+<label>Current password<input id="pc" type="password" autocomplete="current-password"></label>
+<label>New password<input id="pn" type="password" autocomplete="new-password" minlength="8"></label>
+<button type="button" id="psave" class="btn-s">Change password</button><p id="pmsg2" class="small" aria-live="polite"></p></div>
+<div class="card"><h2>Delete account</h2>
+<p class="small mut">This permanently removes your account, saved profiles, checklist history and requests. Records of completed payments are kept for accounting.</p>
+<label>Type your password to confirm<input id="dpw" type="password" autocomplete="current-password"></label>
+<button type="button" id="ddel" class="btn-s btn-no">Delete my account</button><p id="dmsg" class="small err" aria-live="polite"></p></div>
+</section>
+</main>
+</div>
+</div>
+<nav class="bottom-nav" aria-label="Main">
+<button type="button" data-v="home" data-t="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Home</span></button>
+<button type="button" data-v="kundli" data-t="Kundli"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 3l18 18M21 3 3 21"/></svg><span>Kundli</span></button>
+<button type="button" data-v="astro" data-t="Astrologers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/></svg><span>Astrologers</span></button>
+<button type="button" data-v="req" data-t="Requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg><span>Requests</span></button>
+<button type="button" data-v="acct" data-t="Account"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></button>
+</nav>
+<dialog id="rq" aria-labelledby="rqh"><form id="rqf" method="dialog">
+<h3 id="rqh">Request a consultation</h3>
+<label>Preferred day and time<input id="rqt" maxlength="80" placeholder="For example: Saturday evening"></label>
+<label>Your phone or WhatsApp<input id="rqp" type="tel" maxlength="20" autocomplete="tel"></label>
+<label>What would you like to discuss?<textarea id="rqm" maxlength="800"></textarea></label>
+<p id="rqmsg" class="small err" aria-live="polite"></p>
+<div class="row"><button type="button" id="rqc" class="btn-ghost">Cancel</button><button type="submit" id="rqs">Send request</button></div>
+</form></dialog>
+<script src="/js/hi.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/user.js"></script>
+</body></html>

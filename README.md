@@ -1,0 +1,119 @@
+# Jyotish Kundli website
+
+A complete website with:
+- **Users:** sign up, calculate their kundli, save family profiles, track the daily remedy checklist (saved to their account), browse verified astrologers and send consultation requests.
+- **Astrologers:** register, wait for admin approval, then appear on the user page. They accept or decline requests and see the user's phone number only after accepting.
+- **Admin:** see total sign-ups, sign-ups today, this week and this month, a 30-day chart, active users, and all users, astrologers and requests. Approve, reject or suspend astrologers. Disable or delete accounts.
+- **Razorpay payments:** after an astrologer accepts, the user pays online (UPI, card, net banking). They are then taken straight to their confirmed booking with the astrologer's contact details. Every payment appears in the user's payment history, the astrologer's earnings and the admin's payments page. Refunds are automatic if the astrologer declines after payment.
+- **Optional Ask Claude:** users can ask Claude about their chart. Your API key stays on the server.
+
+Everything below can be done from an Android phone in Chrome. It takes about 20 minutes and costs nothing.
+
+---
+
+## Step 1: Create a free database (Neon)
+1. Open **neon.tech** and tap **Sign up**. Signing up with Google is easiest.
+2. Create a project with any name, for example `jyotish`. Choose the region closest to India (Singapore).
+3. On the project dashboard, tap **Connect** and copy the **connection string**. It starts with `postgresql://`.
+4. Paste it somewhere safe, like a note to yourself. You need it in Step 3. Treat it like a password.
+
+## Step 2: Put the files on GitHub (with VS Code)
+Keep the folders exactly as they are in the zip: `public/css`, `public/js` and the files next to `server.js`.
+1. On **github.com**, create a new **empty** repository named `jyotish-site` (Private is fine). Don't add a README.
+2. Extract the zip, open the `jyotish-website` folder in VS Code, open **Terminal** and run one line at a time:
+   ```
+   git init
+   git add .
+   git commit -m "Jyotish website"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-USERNAME/jyotish-site.git
+   git push -u origin main
+   ```
+3. On GitHub you should see `server.js`, `package.json`, `render.yaml` and a `public` folder containing `css` and `js`.
+
+## Step 3: Put the website online (Render)
+1. Open **render.com** and sign up with your **GitHub** account. Allow it to see your `jyotish-site` repository.
+2. Tap **New +**, then **Blueprint**, and pick `jyotish-site`. Render reads the `render.yaml` file automatically.
+3. It asks for these values:
+   - **DATABASE_URL:** paste the Neon connection string from Step 1.
+   - **ADMIN_EMAIL:** the email you'll use to log in as admin.
+   - **ADMIN_PASSWORD:** a strong password of at least 8 characters.
+   - **ANTHROPIC_API_KEY:** leave it empty for now. To switch on Ask Claude later, paste a key from console.anthropic.com.
+4. Tap **Apply**. After about 3–5 minutes you get a link like `https://jyotish-kundli.onrender.com`. That's your website.
+
+## Step 4: Use it
+- Open your link and log in with your admin email and password. You land on the **admin panel**.
+- Share the link. People sign up as **User** or **Astrologer**.
+- New astrologers appear in **Admin → Astrologers** as *pending*. Tap **Approve** to show them on the user page.
+
+---
+
+## Step 5: Switch on Razorpay payments
+Do this in **Test mode** first. Test payments use fake money, so you can try everything safely.
+
+**A. Get your API keys**
+1. Log in to **dashboard.razorpay.com** and switch the toggle at the top to **Test Mode**.
+2. Open **Account & Settings → API Keys**, then tap **Generate Test Key**.
+3. Copy the **Key ID** (starts with `rzp_test_`) and the **Key Secret**. The secret is shown only once, so save it somewhere safe.
+
+**B. Turn on automatic capture**
+- In **Account & Settings → Payment Capture**, choose **Automatic capture**. The website also captures payments itself as a backup.
+
+**C. Add the webhook**
+This lets payments be confirmed even if the user closes the browser while paying.
+1. Open **Account & Settings → Webhooks**, then **Add New Webhook**.
+2. Webhook URL: your website link followed by `/api/razorpay/webhook`, for example `https://jyotish-kundli.onrender.com/api/razorpay/webhook`.
+3. Secret: make up a long random password and save it.
+4. Tick the events **payment.captured**, **order.paid**, **payment.failed** and **refund.processed**, then save. In test mode, Razorpay may ask for an OTP: it is `754081`.
+
+**D. Put the keys on your website**
+1. In Render, open your service, then **Environment**.
+2. Add these four:
+   - `RAZORPAY_KEY_ID`: your Key ID
+   - `RAZORPAY_KEY_SECRET`: your Key Secret
+   - `RAZORPAY_WEBHOOK_SECRET`: the webhook secret from step C
+   - `PLATFORM_FEE_PERCENT`: your commission, for example `20` to keep 20%, or `0` for none
+3. Save. Render restarts the site in about a minute.
+
+**E. Test it**
+1. As an astrologer, accept a request. As the user, tap **Pay**.
+2. Pay with a Razorpay test method, such as UPI ID `success@razorpay`.
+3. Check that the booking turns **confirmed** and that the payment appears in all three dashboards.
+
+**F. Fill in your business details**
+Razorpay checks your website before allowing real payments. The site already has **Terms**, **Privacy policy**, **Refund policy** and **Contact us** pages (at `/terms`, `/privacy`, `/refund-policy` and `/contact`, linked at the bottom of the home page). Fill them in by adding these in Render → **Environment**:
+   - `OWNER_NAME`: your name or business name, exactly as in your Razorpay KYC
+   - `CONTACT_EMAIL`: a support email you check
+   - `CONTACT_PHONE`: a support phone number
+   - `BUSINESS_ADDRESS`: your business or home address with city and state
+Open each page afterwards. Anything highlighted in yellow is still missing. Read the policies and change anything that doesn’t match how you work (they’re in `legal.js`).
+
+**G. Go live with real money**
+1. In the Razorpay dashboard, complete **KYC / account activation**: PAN, Aadhaar or business documents, and the **bank account where you want to receive money**. Give your website link when asked. Approval usually takes a few working days.
+2. When activated, switch to **Live Mode**, generate **live** API keys (they start with `rzp_live_`), and add a live webhook exactly as in step C.
+3. In Render → Environment, replace `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` with the live values. Save.
+4. Make one small real payment yourself (for example an astrologer test profile priced at ₹1), then refund it from the admin Payments page.
+
+**How the money moves**
+- **Users pay** in the Razorpay window with Google Pay, PhonePe, Paytm or any UPI app (shown first), or by card, net banking or wallet.
+- **You receive it**: Razorpay deducts its fee (about 2% + GST on most methods) and settles the rest to your bank account, usually within 2 working days. See the exact fees and settlement dates in your Razorpay dashboard.
+- **Astrologers get their share**: each astrologer adds a UPI ID or bank account under **Payments → How you get paid**. In the admin **Payments → Payouts due** list, tap **Pay in UPI app** on your phone (it opens Google Pay, PhonePe, Paytm or BHIM with the amount filled in), or copy the details and pay by bank transfer. Then tap **Mark paid** and enter the UTR/reference number. The astrologer sees it in their dashboard.
+- Keep the Razorpay settlement reports and payout references for your accounts and taxes.
+
+**Never share your Key Secret or webhook secret with anyone**, including in chats or screenshots. They belong only in Render's Environment page.
+
+## Good to know
+- **Free hosting sleeps:** Render's free plan pauses after 15 minutes without visitors. The next visit takes about a minute to wake it. A paid plan (about $7 a month) keeps it awake.
+- **Updating the site:** upload a changed file to GitHub. Render redeploys automatically in a few minutes.
+- **Forgot the admin password:** in Render, go to Environment, set a new `ADMIN_PASSWORD`, add `ADMIN_RESET` = `1`, and save. After it restarts, log in, then delete `ADMIN_RESET`.
+- **Paying astrologers:** user payments go into your Razorpay account. Pay each astrologer their share yourself (UPI or bank transfer), then tap **Mark paid out** in Admin → Payments. Their dashboard shows it straight away.
+- **Personal data:** the site stores names, emails, birth details and phone numbers. Add a privacy policy page saying what you collect and why, and only use the data to run the site. India's DPDP Act applies to this kind of data.
+- **Security built in:** passwords are hashed with bcrypt. Logins use secure http-only cookies, and login attempts are rate-limited. Every API route checks the user's role, and phone numbers are shared only after an astrologer accepts.
+
+## Running on your own computer (optional)
+The pages only work through the website server. Opening `index.html` directly, or with VS Code's Live Server, shows a yellow message instead.
+1. Install **Node.js 20 or newer** from nodejs.org.
+2. In the project folder, copy `.env.example` to a new file named `.env` and set `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+3. In VS Code's terminal run `npm install` once, then `npm start`.
+4. Open **http://localhost:3000**. Press Ctrl+C in the terminal to stop it.
+Without `DATABASE_URL` in `.env`, your computer uses a local file database (`data.sqlite`), which is fine for trying things out. The `.env` file and database are never uploaded to GitHub.

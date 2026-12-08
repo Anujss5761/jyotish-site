@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a3fa8">
+<title>Astrologer dashboard | Jyotish Kundli</title>
+<link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="need-server" role="alert" style="margin:12px;padding:12px 14px;background:#fff3cd;color:#3d2c00;border:1px solid #e0b84c;border-radius:10px;font:15px/1.5 system-ui,sans-serif"><b>This page needs the website server.</b> Opening the HTML file directly can’t load the styles, scripts or data. In VS Code’s terminal, inside the project folder, run <code>npm install</code> once, then <code>npm start</code>, and open <a href="http://localhost:3000">http://localhost:3000</a>. On the internet, use your Render link.</div>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+<aside class="side" aria-label="Sidebar">
+<a class="brand" href="/astrologer.html"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli<small>for astrologers</small></span></a>
+<nav class="side-nav" aria-label="Main">
+<button type="button" data-v="req" data-t="Requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg><span>Requests</span><span class="nav-badge" id="newbadge" hidden></span></button>
+<button type="button" data-v="pay" data-t="Payments"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>Payments</span></button>
+<button type="button" data-v="prof" data-t="My profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8M15 10h3M15 13.5h3"/></svg><span>My profile</span></button>
+<button type="button" data-v="acct" data-t="Account"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></button>
+</nav>
+<div class="side-foot"><div class="av sm" data-initials aria-hidden="true"></div><div class="who"><b data-who></b><span class="small mut">Astrologer</span></div><button type="button" class="icon-btn" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></div>
+</aside>
+<div class="body">
+<header class="bar">
+<a class="brand" href="/astrologer.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli</span></a>
+<span class="spacer"></span>
+<div class="lang-sw" role="group" aria-label="Language" translate="no"><button type="button" data-lang="en" aria-pressed="true" title="English">EN</button><button type="button" data-lang="hi" aria-pressed="false" title="हिन्दी">हिं</button></div>
+<button type="button" class="icon-btn bar-out" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button>
+</header>
+<main id="main" class="content">
+<div id="status"></div>
+<section id="v-req" class="view">
+<h1>Consultation requests</h1>
+<p class="lead">Accept requests you can take. Paid consultations show the user’s contact details once payment is confirmed.</p>
+<div class="tiles" id="rtiles"></div>
+<div id="rlist"><p class="mut">Loading…</p></div>
+</section>
+<section id="v-pay" class="view" hidden>
+<h1>Payments and earnings</h1>
+<p class="lead" id="feeinfo"></p>
+<div id="pohint"></div>
+<form id="pof" class="card" novalidate>
+<div class="card-hd"><h2>How you get paid</h2><span class="small mut" id="postate"></span></div>
+<p class="small mut">The site admin sends your share to this UPI ID or bank account. Only the admin can see these details.</p>
+<label>Account holder name<input id="pon" maxlength="80" autocomplete="name"></label>
+<label>UPI ID (Google Pay, PhonePe, Paytm or BHIM)<input id="pou" maxlength="120" placeholder="yourname@okhdfcbank" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<details id="pobank"><summary>Or use a bank account</summary>
+<div class="row"><label>Bank account number<input id="poa" inputmode="numeric" maxlength="24" autocomplete="off"></label><label>IFSC<input id="poi" maxlength="11" autocapitalize="characters" autocomplete="off" placeholder="SBIN0001234"></label></div>
+</details>
+<button type="submit" class="btn-s">Save payout details</button><p id="pomsg" class="small" aria-live="polite"></p>
+</form>
+<div class="tiles" id="ptiles"></div>
+<div class="card sc"><table><thead><tr><th>Date</th><th>User</th><th class="num">Paid</th><th class="num">Platform fee</th><th class="num">Your share</th><th>Method</th><th>Status</th><th>Paid out to you</th><th>Reference</th></tr></thead><tbody id="pbody"></tbody></table></div>
+</section>
+<section id="v-prof" class="view narrow" hidden>
+<h1>My public profile</h1>
+<p class="lead">Users see everything here except your phone number, which is shared only after they pay for a consultation you accepted.</p>
+<form id="pf2" class="card" novalidate>
+<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70"></label><label>Price per consultation (₹)<input id="apr" type="number" min="0" max="100000"></label></div>
+<div class="row"><label>Languages<input id="al" maxlength="120"></label><label>City<input id="ac" maxlength="60"></label></div>
+<label>Specialties<input id="as" maxlength="200"></label>
+<label>Phone or WhatsApp<input id="aph" type="tel" maxlength="20"></label>
+<label>Short bio<textarea id="ab" maxlength="1200"></textarea></label>
+<button type="submit" class="btn-s">Save profile</button><p id="pmsg" class="small" aria-live="polite"></p>
+</form>
+</section>
+<section id="v-acct" class="view narrow" hidden>
+<h1>Account</h1>
+<p class="lead">Manage your sign-in details.</p>
+<div class="card"><h2>Your details</h2>
+<label>Display name<input id="un" maxlength="80" autocomplete="name"></label>
+<label>Email<input id="ue" disabled></label>
+<p class="small mut" id="usince"></p>
+<button type="button" id="usave" class="btn-s">Save details</button><p id="umsg" class="small" aria-live="polite"></p></div>
+<div class="card"><h2>Change password</h2>
+<label>Current password<input id="pc" type="password" autocomplete="current-password"></label>
+<label>New password<input id="pn" type="password" autocomplete="new-password" minlength="8"></label>
+<button type="button" id="psave" class="btn-s">Change password</button><p id="pmsg2" class="small" aria-live="polite"></p></div>
+<div class="card"><h2>Delete account</h2>
+<p class="small mut">This permanently removes your profile and all requests linked to you. Records of completed payments are kept for accounting.</p>
+<label>Type your password to confirm<input id="dpw" type="password" autocomplete="current-password"></label>
+<button type="button" id="ddel" class="btn-s btn-no">Delete my account</button><p id="dmsg" class="small err" aria-live="polite"></p></div>
+</section>
+</main>
+</div>
+</div>
+<nav class="bottom-nav" aria-label="Main">
+<button type="button" data-v="req" data-t="Requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg><span>Requests</span><span class="nav-badge" id="newbadge" hidden></span></button>
+<button type="button" data-v="pay" data-t="Payments"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>Payments</span></button>
+<button type="button" data-v="prof" data-t="My profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8M15 10h3M15 13.5h3"/></svg><span>My profile</span></button>
+<button type="button" data-v="acct" data-t="Account"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></button>
+</nav>
+<dialog id="nd" aria-labelledby="ndh"><form id="ndf" method="dialog">
+<h3 id="ndh">Update request</h3>
+<label>Note for the user (optional)<textarea id="ndt" maxlength="500" placeholder="For example: I’ll call you at 7 PM on Saturday."></textarea></label>
+<p id="ndmsg" class="small err" aria-live="polite"></p>
+<div class="row"><button type="button" id="ndc" class="btn-ghost">Cancel</button><button type="submit" id="nds">Confirm</button></div>
+</form></dialog>
+<script src="/js/hi.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/astro.js"></script>
+</body></html>

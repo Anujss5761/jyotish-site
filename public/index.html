@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a3fa8">
+<meta name="description" content="Free Vedic kundli, daily remedies and verified astrologers with secure online payments.">
+<title>Jyotish Kundli: free Vedic chart and verified astrologers</title>
+<link rel="stylesheet" href="/css/style.css">
+</head><body>
+<div id="need-server" role="alert" style="margin:12px;padding:12px 14px;background:#fff3cd;color:#3d2c00;border:1px solid #e0b84c;border-radius:10px;font:15px/1.5 system-ui,sans-serif"><b>This page needs the website server.</b> Opening the HTML file directly can’t load the styles, scripts or data. In VS Code’s terminal, inside the project folder, run <code>npm install</code> once, then <code>npm start</code>, and open <a href="http://localhost:3000">http://localhost:3000</a>. On the internet, use your Render link.</div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-top"><div class="in">
+<a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli</span></a>
+<div class="lang-sw" role="group" aria-label="Language" translate="no"><button type="button" data-lang="en" aria-pressed="true" title="English">EN</button><button type="button" data-lang="hi" aria-pressed="false" title="हिन्दी">हिं</button></div>
+<button type="button" class="btn-ghost btn-s" id="top-login">Log in</button>
+<button type="button" class="btn-s" id="top-signup">Sign up free</button>
+</div></header>
+<main id="main">
+<div class="hero">
+<section aria-labelledby="hh">
+<h1 id="hh">Your Vedic chart, daily remedies and verified astrologers in one place</h1>
+<p class="lead">Create a free account to calculate your kundli, save your family’s birth details, track daily remedies and book a consultation with an astrologer reviewed by our team.</p>
+<ul class="feats">
+<li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 3l18 18M21 3 3 21"/></svg></span><div><b>Accurate Vedic chart</b><span>Sidereal positions with Lahiri ayanamsa, dasha periods, a yearly outlook and today’s reading.</span></div></li>
+<li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span><div><b>Daily remedy checklist</b><span>Mantras, food and simple acts of service picked for your chart, with progress saved to your account.</span></div></li>
+<li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><div><b>Verified astrologers, secure payments</b><span>Pay online through Razorpay only after an astrologer accepts. Contact details are shared after payment.</span></div></li>
+</ul>
+</section>
+<section class="card auth" aria-labelledby="authh">
+<h2 id="authh" style="margin-top:0">Get started</h2>
+<div class="seg" role="group" aria-label="Sign up or log in"><button type="button" id="m-up" aria-pressed="true">Sign up</button><button type="button" id="m-in" aria-pressed="false">Log in</button></div>
+<form id="af" autocomplete="on" novalidate>
+<div id="up-only">
+<p class="small mut" style="margin:14px 0 0">I am joining as</p>
+<div class="seg" role="group" aria-label="Account type"><button type="button" id="r-user" aria-pressed="true">User</button><button type="button" id="r-astro" aria-pressed="false">Astrologer</button></div>
+<label>Full name<input id="an" autocomplete="name" maxlength="80"></label>
+</div>
+<label>Email<input id="ae" type="email" autocomplete="email" maxlength="254" required></label>
+<label>Password<input id="ap" type="password" autocomplete="new-password" minlength="8" required></label>
+<div id="astro-only" hidden>
+<p class="small mut">Your profile is reviewed by the admin before it appears to users.</p>
+<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70" value="1"></label><label>Price per consultation (₹)<input id="apr" type="number" min="0" max="100000" value="500"></label></div>
+<div class="row"><label>Languages<input id="al" maxlength="120" placeholder="Hindi, English"></label><label>City<input id="ac" maxlength="60"></label></div>
+<label>Specialties<input id="as" maxlength="200" placeholder="Career, marriage, kundli matching"></label>
+<label>Phone or WhatsApp<input id="aph" type="tel" maxlength="20" placeholder="Shared only with users who pay for a consultation"></label>
+<label>Short bio<textarea id="ab" maxlength="1200" placeholder="Your background, training and how you help clients (at least 30 characters)"></textarea></label>
+</div>
+<button type="submit" id="asub">Create account</button>
+<p id="amsg" class="err small" aria-live="polite"></p>
+<p class="small mut" style="margin-top:12px">Passwords are stored securely and never shared.</p>
+</form>
+</section>
+</div>
+<section class="section" aria-labelledby="ah">
+<div class="card-hd"><h2 id="ah" style="margin:0">Verified astrologers</h2></div>
+<div id="alist" style="margin-top:16px"><p class="mut">Loading…</p></div>
+</section>
+</main>
+<footer class="site-foot"><div class="in"><span>© <span id="yr"></span> Jyotish Kundli</span><span>Astrology is offered for reflection and guidance, not as medical, legal or financial advice.</span><span class="foot-links"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund-policy">Refunds</a> · <a href="/contact">Contact</a></span></div></footer>
+<script src="/js/hi.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/auth.js"></script>
+</body></html>

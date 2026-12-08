@@ -1,0 +1,25 @@
+{
+  "name": "jyotish-kundli-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jyotish Kundli website with user accounts, astrologer listings and an admin panel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "astronomy-engine": "2.1.19",
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jspdf": "2.5.1",
+    "jspdf-autotable": "3.5.31",
+    "pg": "^8.13.1"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^11.7.0"
+  }
+}
