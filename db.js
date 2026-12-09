@@ -68,6 +68,24 @@ const SCHEMA = [
      created BIGINT NOT NULL,
      updated BIGINT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS wallet_tx (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL,
+     amount INTEGER NOT NULL,
+     kind TEXT NOT NULL,
+     ref TEXT NOT NULL DEFAULT '',
+     note TEXT NOT NULL DEFAULT '',
+     created BIGINT NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS messages (
+     id TEXT PRIMARY KEY,
+     request_id TEXT NOT NULL,
+     sender_id TEXT NOT NULL,
+     body TEXT NOT NULL,
+     created BIGINT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_tx(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_msg_req ON messages(request_id, created)`,
   `CREATE INDEX IF NOT EXISTS idx_pay_user ON payments(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_pay_astro ON payments(astrologer_id)`,
   `CREATE INDEX IF NOT EXISTS idx_pay_req ON payments(request_id)`,
@@ -77,14 +95,35 @@ const SCHEMA = [
 ];
 
 // Postgres returns BIGINT and COUNT as strings; turn numeric-looking fields back into numbers.
-const NUMERIC = new Set(['created', 'last_login', 'updated', 'n', 'c', 'disabled', 'tv', 'experience', 'price', 'amount', 'fee', 'payout_at', 's']);
+const NUMERIC = new Set(['created', 'last_login', 'updated', 'n', 'c', 'disabled', 'tv', 'experience', 'price', 'amount', 'fee', 'payout_at', 's',
+  'rate', 'online', 'seen', 'share_phone', 'minutes', 'started', 'ended', 'max_sec', 'used_sec', 'user_seen', 'astro_seen', 'bal']);
 // Columns added after the first release; each is tried once and ignored if it already exists.
 const MIGRATIONS = [`ALTER TABLE requests ADD COLUMN amount INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE astrologers ADD COLUMN payout_upi TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE astrologers ADD COLUMN payout_name TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE astrologers ADD COLUMN payout_acct TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE astrologers ADD COLUMN payout_ifsc TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE payments ADD COLUMN payout_ref TEXT NOT NULL DEFAULT ''`];
+  `ALTER TABLE payments ADD COLUMN payout_ref TEXT NOT NULL DEFAULT ''`,
+  // per-minute rates, categories, privacy and live status
+  `ALTER TABLE astrologers ADD COLUMN rate INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE astrologers ADD COLUMN cats TEXT NOT NULL DEFAULT '{}'`,
+  `ALTER TABLE astrologers ADD COLUMN share_phone INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE astrologers ADD COLUMN online INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE astrologers ADD COLUMN seen BIGINT NOT NULL DEFAULT 0`,
+  // session details: booked minutes or live per-minute chat
+  `ALTER TABLE requests ADD COLUMN mode TEXT NOT NULL DEFAULT 'session'`,
+  `ALTER TABLE requests ADD COLUMN cat TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN minutes INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN rate INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN started BIGINT`,
+  `ALTER TABLE requests ADD COLUMN ended BIGINT`,
+  `ALTER TABLE requests ADD COLUMN max_sec INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN used_sec INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN room TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN user_seen BIGINT NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN astro_seen BIGINT NOT NULL DEFAULT 0`,
+  // session = consultation paid by Razorpay, topup = money added to a wallet, chat = live chat paid from the wallet
+  `ALTER TABLE payments ADD COLUMN kind TEXT NOT NULL DEFAULT 'session'`];
 const migrate = async db => { for (const m of MIGRATIONS) { try { await db.run(m); } catch (e) { } } };
 const fixRow = r => {
   if (!r) return r;

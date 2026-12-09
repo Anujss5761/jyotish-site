@@ -17,10 +17,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmtDate = ms => ms ? new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 const fmtTime = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
 const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-const LABEL = { refund_pending: 'refund pending', accepted: 'accepted, payment due', confirmed: 'confirmed' };
+const LABEL = { refund_pending: 'refund pending', accepted: 'accepted, payment due', confirmed: 'confirmed', active: 'live now', missed: 'missed' };
 const badge = s => `<span class="badge b-${esc(s)}">${esc(LABEL[s] || String(s).replace(/_/g, ' '))}</span>`;
 const rupees = paise => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const METHOD = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+// Consultation categories (same list as the server) and per-minute price text
+const CATS = { career: 'Career and job', business: 'Business and money', marriage: 'Marriage and matching', love: 'Love and relationships', family: 'Family and children',
+  health: 'Health', education: 'Education and exams', vastu: 'Vastu', numerology: 'Numerology', tarot: 'Tarot and palmistry' };
+const perMin = paise => paise > 0 ? rupees(paise) + '/min' : 'Free';
+const METHOD = { upi: 'UPI', wallet: 'Wallet', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
 // Load Razorpay's checkout script once, only when someone pays
 let rzpLoading = null;
 const loadRazorpay = () => rzpLoading || (rzpLoading = new Promise((res, rej) => {
@@ -36,7 +40,7 @@ async function api(path, opts = {}) {
   let r;
   try { r = await fetch(path, o); } catch (e) { throw new Error('Could not reach the server. Check your connection.'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.status = r.status; e.data = j; throw e; }
   return j;
 }
 

@@ -87,6 +87,7 @@ async function rz(pathname, method = 'GET', body) {
 async function markPaid(p, paymentId, method) {
   const u = await db.run(`UPDATE payments SET status='paid', rz_payment_id=?, method=?, updated=? WHERE id=? AND status IN ('created','failed')`, [paymentId, method || '', now(), p.id]);
   if (!u.changes) return (await db.get('SELECT status FROM payments WHERE id=?', [p.id])).status;
+  if (p.kind === 'topup') { await walletAdd(p.user_id, p.amount, 'topup', p.id, 'Added with ' + (method || 'Razorpay')); return 'paid'; }
   const r = await db.get('SELECT status FROM requests WHERE id=?', [p.request_id]);
   if (r && r.status === 'accepted') await db.run(`UPDATE requests SET status='confirmed', updated=? WHERE id=?`, [now(), p.request_id]);
   else if (!r || r.status !== 'confirmed') {
@@ -209,6 +210,8 @@ app.delete('/api/me', need('user', 'astrologer'), limit('pw', 10, 6e5), wrap(asy
 }));
 
 async function removeUser(uid) {
+  await db.run('DELETE FROM messages WHERE request_id IN (SELECT id FROM requests WHERE user_id=? OR astrologer_id=?)', [uid, uid]);
+  await db.run('DELETE FROM wallet_tx WHERE user_id=?', [uid]);
   for (const s of ['DELETE FROM kv WHERE user_id=?', 'DELETE FROM astrologers WHERE user_id=?', 'DELETE FROM ask_log WHERE user_id=?',
     'DELETE FROM requests WHERE user_id=? OR astrologer_id=?', 'DELETE FROM users WHERE id=?'])
     await db.run(s, s.includes(' OR ') ? [uid, uid] : [uid]);
@@ -236,22 +239,60 @@ app.put('/api/kv/:k', need(), wrap(async (req, res) => {
 }));
 
 // ---------- astrologers ----------
+// Consultation categories. Astrologers pick the ones they offer and can set a per-minute rate for each.
+const CATS = { career: 'Career and job', business: 'Business and money', marriage: 'Marriage and matching', love: 'Love and relationships', family: 'Family and children',
+  health: 'Health', education: 'Education and exams', vastu: 'Vastu', numerology: 'Numerology', tarot: 'Tarot and palmistry' };
+const MINUTES = [10, 15, 30, 60];          // session lengths a user can book
+const LIVE_MIN = 5;                        // wallet must cover this many minutes to start a live chat
+const LIVE_MAX = 120;                      // longest single live chat, in minutes
+const ONLINE_MS = 120000;                  // an astrologer counts as online if their page checked in within 2 minutes
+const parseCats = s => { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+// paise per minute; profiles from before per-minute pricing had one price per consultation (treated as 15 minutes)
+const baseRate = a => a.rate > 0 ? a.rate : (a.price > 0 ? Math.round(a.price * 100 / 15) : 0);
+const rateFor = (a, cat) => { const v = Number(parseCats(a.cats)[cat]); return v > 0 ? v : baseRate(a); };
+const isOnline = a => !!a.online && Number(a.seen) > now() - ONLINE_MS;
+const rupeesIn = v => Math.round(Math.min(1000, Math.max(0, Number(v) || 0)) * 100);
+const newRoom = () => 'JyotishKundli-' + crypto.randomBytes(9).toString('hex');
+
 async function saveAstro(uid, b, status) {
   const f = [int(b.experience, 0, 70), str(b.languages, 120), str(b.specialties, 200), int(b.price, 0, 100000), str(b.phone, 20), str(b.city, 60), str(b.bio, 1200), now()];
   const ex = await db.get('SELECT user_id FROM astrologers WHERE user_id=?', [uid]);
   if (ex) await db.run('UPDATE astrologers SET experience=?,languages=?,specialties=?,price=?,phone=?,city=?,bio=?,updated=? WHERE user_id=?', [...f, uid]);
   else await db.run('INSERT INTO astrologers (experience,languages,specialties,price,phone,city,bio,updated,user_id,status) VALUES (?,?,?,?,?,?,?,?,?,?)', [...f, uid, status]);
+  if (b.rate !== undefined) await db.run('UPDATE astrologers SET rate=? WHERE user_id=?', [rupeesIn(b.rate), uid]);
+  if (b.cats && typeof b.cats === 'object') {
+    const cats = {}; for (const k of Object.keys(CATS)) if (k in b.cats) cats[k] = rupeesIn(b.cats[k]);
+    await db.run('UPDATE astrologers SET cats=? WHERE user_id=?', [JSON.stringify(cats), uid]);
+  }
+  // new astrologers keep their phone number private unless they choose to share it
+  if (b.sharePhone !== undefined || !ex) await db.run('UPDATE astrologers SET share_phone=? WHERE user_id=?', [b.sharePhone ? 1 : 0, uid]);
 }
-const astroPublic = r => ({ id: r.user_id, name: r.name, experience: r.experience, languages: r.languages, specialties: r.specialties, price: r.price, city: r.city, bio: r.bio });
+const astroPublic = (r, busy) => {
+  const base = baseRate(r), cats = parseCats(r.cats);
+  return { id: r.user_id, name: r.name, experience: r.experience, languages: r.languages, specialties: r.specialties, price: r.price, city: r.city, bio: r.bio,
+    rate: base, cats: Object.fromEntries(Object.keys(CATS).filter(k => k in cats).map(k => [k, cats[k] > 0 ? cats[k] : base])),
+    online: isOnline(r), busy: !!(busy && busy.has(r.user_id)) };
+};
 
 // Approved astrologers are visible to everyone (landing page and user app). Phone numbers are never listed publicly.
 app.get('/api/astrologers', wrap(async (req, res) => {
   const rows = await db.all(`SELECT a.*, u.name FROM astrologers a JOIN users u ON u.id=a.user_id WHERE a.status='approved' AND u.disabled=0 ORDER BY a.experience DESC`);
-  res.json(rows.map(astroPublic));
+  const busy = new Set((await db.all(`SELECT astrologer_id FROM requests WHERE mode='live' AND status='active'`)).map(r => r.astrologer_id));
+  rows.sort((a, b) => isOnline(b) - isOnline(a));
+  res.json(rows.map(r => astroPublic(r, busy)));
 }));
 
+app.get('/api/config/categories', (req, res) => res.json({ categories: CATS, minutes: MINUTES, liveMin: LIVE_MIN }));
 app.get('/api/astro/me', need('astrologer'), wrap(async (req, res) => {
-  res.json(await db.get('SELECT * FROM astrologers WHERE user_id=?', [req.user.id]));
+  const a = await db.get('SELECT * FROM astrologers WHERE user_id=?', [req.user.id]);
+  res.json(a ? { ...a, baseRate: baseRate(a), cats: parseCats(a.cats), isOnline: isOnline(a) } : a);
+}));
+// "Online for chat" switch; the astrologer's page keeps it alive while open
+app.post('/api/astro/online', need('astrologer'), wrap(async (req, res) => {
+  const a = await db.get('SELECT status FROM astrologers WHERE user_id=?', [req.user.id]);
+  if (!a || a.status !== 'approved') return bad(res, 'Your profile must be approved before you can go online.', 403);
+  await db.run('UPDATE astrologers SET online=?, seen=? WHERE user_id=?', [req.body?.on ? 1 : 0, now(), req.user.id]);
+  res.json({ ok: true, online: !!req.body?.on });
 }));
 
 // Where the admin sends the astrologer's share: a UPI ID, or a bank account with IFSC.
@@ -279,39 +320,76 @@ app.put('/api/astro/me', need('astrologer'), wrap(async (req, res) => {
 }));
 
 // ---------- consultation requests ----------
+// Shared checks for booking a session or starting a live chat
+async function pickAstro(res, astroId, catIn) {
+  const a = await db.get(`SELECT a.* FROM astrologers a JOIN users u ON u.id=a.user_id WHERE a.user_id=? AND a.status='approved' AND u.disabled=0`, [str(astroId, 60)]);
+  if (!a) { bad(res, 'This astrologer is not available.', 404); return null; }
+  const cats = parseCats(a.cats); let cat = str(catIn, 20);
+  if (Object.keys(cats).length) { if (!(cat in cats)) { bad(res, 'Choose one of the categories this astrologer offers.'); return null; } }
+  else if (!(cat in CATS)) cat = '';
+  return { a, cat, rate: rateFor(a, cat) };
+}
+
 app.post('/api/requests', need('user'), limit('req', 20, 36e5), wrap(async (req, res) => {
   const b = req.body || {};
-  const a = await db.get(`SELECT a.user_id, a.price FROM astrologers a JOIN users u ON u.id=a.user_id WHERE a.user_id=? AND a.status='approved' AND u.disabled=0`, [str(b.astrologerId, 60)]);
-  if (!a) return bad(res, 'This astrologer is not available.', 404);
+  const p = await pickAstro(res, b.astrologerId, b.cat); if (!p) return;
   const phone = str(b.phone, 20);
-  if (phone.replace(/\D/g, '').length < 10) return bad(res, 'Enter a phone number with at least 10 digits so the astrologer can reach you.');
-  const open = await db.get(`SELECT COUNT(*) AS c FROM requests WHERE user_id=? AND astrologer_id=? AND status IN ('pending','accepted','confirmed')`, [req.user.id, a.user_id]);
+  if (phone && phone.replace(/\D/g, '').length < 10) return bad(res, 'Enter a phone number with at least 10 digits, or leave it empty to talk in the app.');
+  const open = await db.get(`SELECT COUNT(*) AS c FROM requests WHERE user_id=? AND astrologer_id=? AND status IN ('pending','accepted','confirmed','active')`, [req.user.id, p.a.user_id]);
   if (open.c > 0) return bad(res, 'You already have an open request with this astrologer.', 409);
-  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-    [id(), req.user.id, a.user_id, 'pending', str(b.preferred, 80), str(b.message, 800), phone, '', now(), now(), Math.max(0, a.price || 0) * 100]);
+  let minutes = int(b.minutes, 0, 600), amount;
+  // Older astrologer profiles with one price per consultation keep that price when no length is chosen
+  if (!minutes && !(p.a.rate > 0) && p.a.price > 0) amount = p.a.price * 100;
+  else { if (!MINUTES.includes(minutes)) minutes = 15; amount = p.rate * minutes; }
+  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [id(), req.user.id, p.a.user_id, 'pending', str(b.preferred, 80), str(b.message, 800), phone, '', now(), now(), amount, 'session', p.cat, minutes, p.rate, newRoom()]);
   res.json({ ok: true });
 }));
 
+// Live chat paid per minute from the wallet: the astrologer must be online and the wallet must cover a few minutes
+app.post('/api/live', need('user'), limit('req', 30, 36e5), wrap(async (req, res) => {
+  const b = req.body || {};
+  const p = await pickAstro(res, b.astrologerId, b.cat); if (!p) return;
+  if (!isOnline(p.a)) return bad(res, 'This astrologer is offline right now. You can book a session instead.', 409);
+  if (await db.get(`SELECT id FROM requests WHERE astrologer_id=? AND mode='live' AND status='active'`, [p.a.user_id])) return bad(res, 'This astrologer is in another chat right now. Please try again in a few minutes.', 409);
+  const mine = await db.get(`SELECT id FROM requests WHERE user_id=? AND mode='live' AND status IN ('pending','active')`, [req.user.id]);
+  if (mine) return res.status(409).json({ error: 'You already have a live chat open.', requestId: mine.id });
+  if (p.rate > 0) {
+    const bal = await balance(req.user.id), need_ = p.rate * LIVE_MIN;
+    if (bal < need_) return res.status(402).json({ error: `Add money to your wallet first: a live chat needs at least ${LIVE_MIN} minutes (₹${(need_ / 100).toLocaleString('en-IN')}).`, need: need_ - bal, lowBalance: true });
+  }
+  const rid = id();
+  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [rid, req.user.id, p.a.user_id, 'pending', 'Now', str(b.message, 800), '', '', now(), now(), 0, 'live', p.cat, 0, p.rate, newRoom()]);
+  res.json({ ok: true, requestId: rid });
+}));
+
 app.get('/api/requests/mine', need('user'), wrap(async (req, res) => {
-  const rows = await db.all(`SELECT r.*, u.name AS astro_name, a.phone AS astro_phone FROM requests r
+  const rows = await db.all(`SELECT r.*, u.name AS astro_name, a.phone AS astro_phone, a.share_phone FROM requests r
     JOIN users u ON u.id=r.astrologer_id LEFT JOIN astrologers a ON a.user_id=r.astrologer_id WHERE r.user_id=? ORDER BY r.created DESC`, [req.user.id]);
-  res.json(rows.map(r => ({ id: r.id, status: r.status, astrologer: r.astro_name, amount: r.amount, preferred: r.preferred, message: r.message, note: r.note,
-    created: r.created, updated: r.updated, payable: r.status === 'accepted' && r.amount > 0, astroPhone: ['confirmed', 'completed'].includes(r.status) ? r.astro_phone : null })));
+  res.json(rows.map(r => ({ ...reqInfo(r), astrologer: r.astro_name, payable: r.status === 'accepted' && r.amount > 0,
+    astroPhone: r.mode === 'session' && r.share_phone && ['confirmed', 'completed'].includes(r.status) ? r.astro_phone : null })));
 }));
 
 app.post('/api/requests/:id/cancel', need('user'), wrap(async (req, res) => {
   const r = await db.run(`UPDATE requests SET status='cancelled', updated=? WHERE id=? AND user_id=? AND status IN ('pending','accepted')`, [now(), req.params.id, req.user.id]);
+  // (a live chat that has started is ended from the chat window, which bills the minutes used)
   if (!r.changes) return bad(res, 'This request can no longer be cancelled here. For a paid consultation, ask the astrologer or the site admin.', 409);
   res.json({ ok: true });
 }));
 
 app.get('/api/astro/requests', need('astrologer'), wrap(async (req, res) => {
+  // the astrologer's page checks in here every few seconds, which keeps "Online for chat" alive
+  await db.run('UPDATE astrologers SET seen=? WHERE user_id=?', [now(), req.user.id]);
   const rows = await db.all(`SELECT r.*, u.name AS user_name FROM requests r JOIN users u ON u.id=r.user_id WHERE r.astrologer_id=? ORDER BY r.created DESC`, [req.user.id]);
-  res.json(rows.map(r => ({ id: r.id, status: r.status, user: r.user_name, amount: r.amount, preferred: r.preferred, message: r.message, note: r.note, created: r.created,
-    updated: r.updated, phone: ['confirmed', 'completed'].includes(r.status) ? r.phone : null })));
+  res.json(rows.map(r => ({ ...reqInfo(r), user: r.user_name, phone: r.phone && ['confirmed', 'completed'].includes(r.status) ? r.phone : null })));
 }));
 
+const reqInfo = r => ({ id: r.id, status: r.status, mode: r.mode || 'session', cat: r.cat || '', catName: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate,
+  amount: r.amount, preferred: r.preferred, message: r.message, note: r.note, created: r.created, updated: r.updated,
+  started: r.started || null, ended: r.ended || null, usedSec: r.used_sec || 0, chat: ['confirmed', 'completed', 'active'].includes(r.status) });
 // pending -> accepted (user pays) -> confirmed -> completed. Free consultations skip straight to confirmed.
+// Live chats: pending -> active (billing from the wallet) -> completed.
 const FLOW = { pending: ['accepted', 'declined'], accepted: ['declined'], confirmed: ['completed', 'declined'] };
 app.post('/api/astro/requests/:id', need('astrologer'), wrap(async (req, res) => {
   const me = await db.get('SELECT status FROM astrologers WHERE user_id=?', [req.user.id]);
@@ -319,6 +397,19 @@ app.post('/api/astro/requests/:id', need('astrologer'), wrap(async (req, res) =>
   const r = await db.get('SELECT * FROM requests WHERE id=? AND astrologer_id=?', [req.params.id, req.user.id]);
   if (!r) return bad(res, 'Request not found.', 404);
   const to = str(req.body?.status, 20);
+  if (r.mode === 'live') {
+    if (r.status === 'active' && to === 'completed') { await settleLive(r, 'Ended by astrologer'); return res.json({ ok: true }); }
+    if (r.status !== 'pending' || !['accepted', 'declined'].includes(to)) return bad(res, `A ${r.status} chat cannot be marked ${to}.`, 409);
+    if (to === 'declined') { await db.run(`UPDATE requests SET status='declined', note=?, updated=? WHERE id=? AND status='pending'`, [str(req.body?.note, 500), now(), r.id]); return res.json({ ok: true }); }
+    if (await db.get(`SELECT id FROM requests WHERE astrologer_id=? AND mode='live' AND status='active'`, [req.user.id])) return bad(res, 'Finish your current live chat first.', 409);
+    let maxMin = LIVE_MAX;
+    if (r.rate > 0) maxMin = Math.min(LIVE_MAX, Math.floor(await balance(r.user_id) / r.rate));
+    if (maxMin < 1) { await db.run(`UPDATE requests SET status='declined', note=?, updated=? WHERE id=?`, ['Wallet balance too low', now(), r.id]); return bad(res, 'The user’s wallet balance is too low, so the chat could not start.', 409); }
+    const t = now();
+    const u = await db.run(`UPDATE requests SET status='active', started=?, max_sec=?, user_seen=?, astro_seen=?, updated=? WHERE id=? AND status='pending'`, [t, maxMin * 60, t, t, t, r.id]);
+    if (!u.changes) return bad(res, 'This chat request is no longer waiting.', 409);
+    return res.json({ ok: true });
+  }
   if (!(FLOW[r.status] || []).includes(to)) return bad(res, `A ${r.status} request cannot be marked ${to}.`, 409);
   let next = to;
   if (to === 'accepted' && !(r.amount > 0)) next = 'confirmed';
@@ -326,14 +417,118 @@ app.post('/api/astro/requests/:id', need('astrologer'), wrap(async (req, res) =>
     const p = await db.get(`SELECT * FROM payments WHERE request_id=? AND status='paid'`, [r.id]);
     if (p) { try { await refundPayment(p, 'Declined by astrologer'); } catch (e) { return bad(res, 'The refund could not be started (' + e.message + '). Please contact the site admin.', 502); } }
   }
-  await db.run('UPDATE requests SET status=?, note=?, updated=? WHERE id=?', [next, str(req.body?.note, 500) || r.note, now(), r.id]);
+  await db.run('UPDATE requests SET status=?, note=?, updated=?' + (next === 'completed' ? ', ended=COALESCE(ended, ?)' : '') + ' WHERE id=?',
+    next === 'completed' ? [next, str(req.body?.note, 500) || r.note, now(), now(), r.id] : [next, str(req.body?.note, 500) || r.note, now(), r.id]);
   res.json({ ok: true });
+}));
+
+// ---------- wallet ----------
+async function balance(uid) { const r = await db.get('SELECT COALESCE(SUM(amount),0) AS bal FROM wallet_tx WHERE user_id=?', [uid]); return Number(r.bal) || 0; }
+async function walletAdd(uid, amount, kind, ref, note) {
+  await db.run('INSERT INTO wallet_tx (id,user_id,amount,kind,ref,note,created) VALUES (?,?,?,?,?,?,?)', [id(), uid, amount, kind, ref || '', str(note, 200), now()]);
+}
+app.get('/api/wallet', need('user'), wrap(async (req, res) => {
+  const tx = await db.all('SELECT id,amount,kind,ref,note,created FROM wallet_tx WHERE user_id=? ORDER BY created DESC LIMIT 200', [req.user.id]);
+  res.json({ balance: await balance(req.user.id), tx });
+}));
+app.post('/api/wallet/topup', need('user'), limit('pay', 30, 36e5), wrap(async (req, res) => {
+  if (!payOn()) return bad(res, 'Online payment is not set up on this site yet. Please contact the site admin.', 503);
+  const rupees = int(req.body?.amount, 0, 50000);
+  if (rupees < 10) return bad(res, 'Add at least ₹10.');
+  const amount = rupees * 100;
+  const o = await rz('/orders', 'POST', { amount, currency: 'INR', receipt: 'wal_' + req.user.id.slice(0, 30), notes: { user_id: req.user.id, kind: 'topup' } });
+  await db.run('INSERT INTO payments (id,request_id,user_id,astrologer_id,amount,fee,currency,status,rz_order_id,rz_payment_id,method,refund_id,payout_at,created,updated,kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [id(), '', req.user.id, '', amount, 0, 'INR', 'created', o.id, '', '', '', null, now(), now(), 'topup']);
+  res.json({ keyId: RZ_ID, orderId: o.id, amount, currency: 'INR', name: SITE_NAME, description: 'Wallet top-up', prefill: { name: req.user.name, email: req.user.email } });
+}));
+
+// End a live chat once: bill the minutes used from the wallet and record the astrologer's earning.
+async function settleLive(r, reason, stopAt) {
+  const t = now(), end = Math.max(Number(r.started), Math.min(t, stopAt || t, Number(r.started) + r.max_sec * 1000)), used = Math.max(0, Math.round((end - Number(r.started)) / 1000));
+  const u = await db.run(`UPDATE requests SET status='completed', ended=?, used_sec=?, note=?, updated=? WHERE id=? AND status='active'`, [end, used, r.note || reason || '', t, r.id]);
+  if (!u.changes) return false;
+  const mins = used < 15 ? 0 : Math.ceil(used / 60);   // the first 15 seconds are free, then every started minute counts
+  let charge = 0;
+  if (mins && r.rate > 0) {
+    charge = Math.min(mins * r.rate, Math.max(0, await balance(r.user_id)));
+    if (charge > 0) {
+      await walletAdd(r.user_id, -charge, 'chat', r.id, `Live chat, ${mins} min`);
+      await db.run('INSERT INTO payments (id,request_id,user_id,astrologer_id,amount,fee,currency,status,rz_order_id,rz_payment_id,method,refund_id,payout_at,created,updated,kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id(), r.id, r.user_id, r.astrologer_id, charge, Math.round(charge * FEE_PCT / 100), 'INR', 'paid', 'wallet_' + r.id, '', 'wallet', '', null, t, t, 'chat']);
+    }
+  }
+  await db.run('UPDATE requests SET amount=?, minutes=? WHERE id=?', [charge, mins, r.id]);
+  return true;
+}
+// Every 15 seconds: expire unanswered live requests, end chats whose time or money ran out or whose window was closed,
+// and close booked sessions whose time is over.
+async function sweep() {
+  const t = now();
+  await db.run(`UPDATE requests SET status='missed', note='No answer', updated=? WHERE mode='live' AND status='pending' AND created<?`, [t, t - 180000]);
+  for (const r of await db.all(`SELECT * FROM requests WHERE mode='live' AND status='active'`)) {
+    if (t >= Number(r.started) + r.max_sec * 1000) await settleLive(r, 'Time ran out');
+    // someone closed the chat window: bill only up to the last moment both were still there
+    else if (Math.min(Number(r.user_seen), Number(r.astro_seen)) < t - 90000) await settleLive(r, 'Connection lost', Math.min(Number(r.user_seen), Number(r.astro_seen)));
+  }
+  await db.run(`UPDATE requests SET status='completed', ended=?, updated=? WHERE mode='session' AND status='confirmed' AND started IS NOT NULL AND started + max_sec*1000 + 120000 < ?`, [t, t, t]);
+}
+setInterval(() => { sweep().catch(e => console.error('sweep:', e.message)); }, 15000).unref();
+
+// ---------- in-app chat and call room (no phone numbers needed) ----------
+async function chatFor(req, res) {
+  const r = await db.get('SELECT * FROM requests WHERE id=?', [str(req.params.id, 60)]);
+  const role = r && (r.user_id === req.user.id ? 'user' : r.astrologer_id === req.user.id ? 'astro' : null);
+  if (!role) { bad(res, 'Chat not found.', 404); return null; }
+  return { r, role };
+}
+const chatOpen = r => r.mode === 'live' ? r.status === 'active' : r.status === 'confirmed' && (!r.started || now() < Number(r.started) + r.max_sec * 1000);
+app.get('/api/chat/:id', need('user', 'astrologer'), wrap(async (req, res) => {
+  let c = await chatFor(req, res); if (!c) return;
+  let r = c.r; const t = now();
+  if (r.mode === 'live' && r.status === 'active') {
+    await db.run(`UPDATE requests SET ${c.role === 'user' ? 'user_seen' : 'astro_seen'}=? WHERE id=?`, [t, r.id]);
+    if (t >= Number(r.started) + r.max_sec * 1000) { await settleLive(r, 'Time ran out'); r = await db.get('SELECT * FROM requests WHERE id=?', [r.id]); }
+  }
+  const after = Number(req.query.after) || 0;
+  const msgs = await db.all('SELECT id,sender_id,body,created FROM messages WHERE request_id=? AND created>=? ORDER BY created LIMIT 300', [r.id, after]);
+  const other = await db.get('SELECT name FROM users WHERE id=?', [c.role === 'user' ? r.astrologer_id : r.user_id]);
+  const open = chatOpen(r), endsAt = r.started ? Number(r.started) + r.max_sec * 1000 : null;
+  res.json({ id: r.id, role: c.role, status: r.status, mode: r.mode, cat: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate, started: r.started || null,
+    endsAt, now: t, open, other: other ? other.name : 'Deleted account', amount: r.amount, usedSec: r.used_sec || 0, note: r.note || '',
+    callUrl: open ? 'https://meet.jit.si/' + r.room : null,
+    balance: c.role === 'user' && r.mode === 'live' ? await balance(req.user.id) : undefined,
+    messages: msgs.map(m => ({ id: m.id, mine: m.sender_id === req.user.id, body: m.body, created: m.created })) });
+}));
+app.post('/api/chat/:id', need('user', 'astrologer'), limit('chat', 90, 6e4), wrap(async (req, res) => {
+  const c = await chatFor(req, res); if (!c) return;
+  if (!chatOpen(c.r)) return bad(res, 'This chat is closed.', 409);
+  const body = str(req.body?.body, 1000);
+  if (!body) return bad(res, 'Type a message first.');
+  const m = { id: id(), created: now() };
+  await db.run('INSERT INTO messages (id,request_id,sender_id,body,created) VALUES (?,?,?,?,?)', [m.id, c.r.id, req.user.id, body, m.created]);
+  res.json({ id: m.id, mine: true, body, created: m.created });
+}));
+// The astrologer starts the clock of a booked session when both are ready
+app.post('/api/chat/:id/start', need('astrologer'), wrap(async (req, res) => {
+  const c = await chatFor(req, res); if (!c) return;
+  const r = c.r;
+  if (r.mode !== 'session' || r.status !== 'confirmed' || r.started) return bad(res, 'This session cannot be started now.', 409);
+  await db.run('UPDATE requests SET started=?, max_sec=?, updated=? WHERE id=? AND started IS NULL', [now(), (r.minutes || 30) * 60, now(), r.id]);
+  res.json({ ok: true });
+}));
+app.post('/api/chat/:id/end', need('user', 'astrologer'), wrap(async (req, res) => {
+  const c = await chatFor(req, res); if (!c) return;
+  const r = c.r;
+  if (r.mode === 'live' && r.status === 'active') { await settleLive(r, c.role === 'user' ? 'Ended by user' : 'Ended by astrologer'); return res.json({ ok: true }); }
+  if (r.mode === 'live' && r.status === 'pending' && c.role === 'user') { await db.run(`UPDATE requests SET status='cancelled', updated=? WHERE id=? AND status='pending'`, [now(), r.id]); return res.json({ ok: true }); }
+  if (r.mode === 'session' && r.status === 'confirmed' && c.role === 'astro') { await db.run(`UPDATE requests SET status='completed', ended=?, updated=? WHERE id=?`, [now(), now(), r.id]); return res.json({ ok: true }); }
+  bad(res, 'This chat cannot be ended here.', 409);
 }));
 
 // ---------- payments ----------
 const phone91 = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? '+91' + d : d ? '+' + d : ''; };
 const payRow = p => ({ id: p.id, requestId: p.request_id, amount: p.amount, fee: p.fee, net: p.amount - p.fee, status: p.status, method: p.method,
-  orderId: p.rz_order_id, paymentId: p.rz_payment_id, created: p.created, updated: p.updated, payoutAt: p.payout_at, payoutRef: p.payout_ref || '' });
+  orderId: p.rz_order_id, paymentId: p.rz_payment_id, created: p.created, updated: p.updated, payoutAt: p.payout_at, payoutRef: p.payout_ref || '', kind: p.kind || 'session' });
 
 app.post('/api/requests/:id/pay', need('user'), limit('pay', 30, 36e5), wrap(async (req, res) => {
   if (!payOn()) return bad(res, 'Online payment is not set up on this site yet. Please contact the site admin.', 503);
@@ -365,7 +560,7 @@ app.post('/api/payments/verify', need('user'), wrap(async (req, res) => {
     if (pay.status === 'authorized') pay = await rz(`/payments/${encodeURIComponent(paymentId)}/capture`, 'POST', { amount: p.amount, currency: 'INR' });
     method = pay.method || '';
   } catch (e) { console.error('Payment fetch/capture:', e.message); }
-  res.json({ status: await markPaid(p, paymentId, method), requestId: p.request_id });
+  res.json({ status: await markPaid(p, paymentId, method), requestId: p.request_id, kind: p.kind || 'session' });
 }));
 
 app.get('/api/payments/mine', need('user'), wrap(async (req, res) => {
@@ -414,16 +609,19 @@ app.get('/api/admin/stats', need('admin'), wrap(async (req, res) => {
   const daily = Array.from({ length: 30 }, (_, i) => { const d = new Date(start.getTime() - (29 - i) * DAY); return { day: d.toISOString().slice(0, 10), from: d.getTime(), n: 0 }; });
   for (const r of recent) { const d = daily.find((x, i) => r.created >= x.from && (i === 29 || r.created < daily[i + 1].from)); if (d) d.n++; }
   const obj = rows => Object.fromEntries(rows.map(r => [r.role || r.status, r.c]));
-  const pays = await db.all(`SELECT status, COUNT(*) AS c, SUM(amount) AS s, SUM(fee) AS fee FROM payments WHERE status<>'created' GROUP BY status`);
-  const pp = Object.fromEntries(pays.map(r => [r.status, { count: r.c, amount: Number(r.s || 0), fee: Number(r.fee || 0) }]));
+  const pays = await db.all(`SELECT kind, status, COUNT(*) AS c, SUM(amount) AS s, SUM(fee) AS fee FROM payments WHERE status<>'created' GROUP BY kind, status`);
+  const pp = {}, add = (k, r) => { const o = pp[k] = pp[k] || { count: 0, amount: 0, fee: 0 }; o.count += Number(r.c) || 0; o.amount += Number(r.s || 0); o.fee += Number(r.fee || 0); };
+  // money in = consultations paid by Razorpay + wallet top-ups; platform fees come from consultations and live chats
+  for (const r of pays) { if (r.kind !== 'chat') add(r.status, r); if (r.status === 'paid' && r.kind !== 'topup') add('feeBase', r); }
+  const held = await db.get('SELECT COALESCE(SUM(amount),0) AS bal FROM wallet_tx');
   res.json({
     roles: obj(roles), astrologers: obj(astro), requests: obj(reqs), active7: active.c,
     today: recent.filter(r => r.created >= start.getTime()).length,
     last7: recent.filter(r => r.created >= t - 7 * DAY).length, last30: recent.length,
     daily: daily.map(({ day, n }) => ({ day, n })),
     storage: { kind: db.kind, persistent: db.persistent }, ask: !!process.env.ANTHROPIC_API_KEY,
-    payments: { on: payOn(), webhook: !!RZ_HOOK, feePercent: FEE_PCT, testMode: RZ_ID.startsWith('rzp_test_'), collected: pp.paid?.amount || 0, fees: pp.paid?.fee || 0,
-      count: pp.paid?.count || 0, refunded: (pp.refunded?.amount || 0) + (pp.refund_pending?.amount || 0) }
+    payments: { on: payOn(), webhook: !!RZ_HOOK, feePercent: FEE_PCT, testMode: RZ_ID.startsWith('rzp_test_'), collected: pp.paid?.amount || 0, fees: pp.feeBase?.fee || 0,
+      count: pp.paid?.count || 0, refunded: (pp.refunded?.amount || 0) + (pp.refund_pending?.amount || 0), walletHeld: Number(held.bal) || 0 }
   });
 }));
 
@@ -469,7 +667,7 @@ app.post('/api/admin/astrologers/:id', need('admin'), wrap(async (req, res) => {
 }));
 
 app.get('/api/admin/requests', need('admin'), wrap(async (req, res) => {
-  const rows = await db.all(`SELECT r.id,r.status,r.preferred,r.created,r.updated,r.amount, uu.name AS user_name, au.name AS astro_name
+  const rows = await db.all(`SELECT r.id,r.status,r.preferred,r.created,r.updated,r.amount,r.mode,r.cat,r.minutes, uu.name AS user_name, au.name AS astro_name
     FROM requests r LEFT JOIN users uu ON uu.id=r.user_id LEFT JOIN users au ON au.id=r.astrologer_id ORDER BY r.created DESC LIMIT 500`);
   res.json(rows);
 }));
@@ -477,7 +675,7 @@ app.get('/api/admin/requests', need('admin'), wrap(async (req, res) => {
 // Money owed to each astrologer, with where to send it.
 app.get('/api/admin/payouts', need('admin'), wrap(async (req, res) => {
   const rows = await db.all(`SELECT p.astrologer_id, p.amount, p.fee, u.name, a.payout_upi, a.payout_name, a.payout_acct, a.payout_ifsc FROM payments p
-    LEFT JOIN users u ON u.id=p.astrologer_id LEFT JOIN astrologers a ON a.user_id=p.astrologer_id WHERE p.status='paid' AND p.payout_at IS NULL`);
+    LEFT JOIN users u ON u.id=p.astrologer_id LEFT JOIN astrologers a ON a.user_id=p.astrologer_id WHERE p.status='paid' AND p.payout_at IS NULL AND p.kind<>'topup'`);
   const by = {};
   for (const r of rows) {
     const o = by[r.astrologer_id] = by[r.astrologer_id] || { astrologerId: r.astrologer_id, name: r.name || 'Deleted astrologer', owed: 0, count: 0,
@@ -489,7 +687,7 @@ app.get('/api/admin/payouts', need('admin'), wrap(async (req, res) => {
 
 app.post('/api/admin/payouts/:astroId', need('admin'), wrap(async (req, res) => {
   const ref = str(req.body?.ref, 40).trim();
-  const r = await db.run(`UPDATE payments SET payout_at=?, payout_ref=?, updated=? WHERE astrologer_id=? AND status='paid' AND payout_at IS NULL`, [now(), ref, now(), req.params.astroId]);
+  const r = await db.run(`UPDATE payments SET payout_at=?, payout_ref=?, updated=? WHERE astrologer_id=? AND status='paid' AND payout_at IS NULL AND kind<>'topup'`, [now(), ref, now(), req.params.astroId]);
   if (!r.changes) return bad(res, 'Nothing is owed to this astrologer.', 409);
   res.json({ ok: true, count: r.changes });
 }));
@@ -504,6 +702,19 @@ app.post('/api/admin/payments/:id/refund', need('admin'), wrap(async (req, res) 
   const p = await db.get('SELECT * FROM payments WHERE id=?', [req.params.id]);
   if (!p) return bad(res, 'Payment not found.', 404);
   if (p.payout_at) return bad(res, 'This payment was already paid out to the astrologer. Undo the payout first.', 409);
+  if (p.kind === 'chat') {
+    // a live chat was paid from the wallet, so the refund goes back to the wallet
+    const u = await db.run(`UPDATE payments SET status='refunded', updated=? WHERE id=? AND status='paid'`, [now(), p.id]);
+    if (!u.changes) return bad(res, 'Only a completed payment can be refunded.', 409);
+    await walletAdd(p.user_id, p.amount, 'refund', p.id, 'Live chat refunded by admin');
+    return res.json({ ok: true });
+  }
+  if (p.kind === 'topup') {
+    if (await balance(p.user_id) < p.amount) return bad(res, 'Part of this top-up has already been spent, so it can’t be refunded in full. Refund individual live chats to the wallet instead.', 409);
+    try { await refundPayment(p, 'Wallet top-up refunded by admin'); } catch (e) { return bad(res, 'Refund failed: ' + e.message, 502); }
+    await walletAdd(p.user_id, -p.amount, 'refund', p.id, 'Top-up refunded to your bank or UPI');
+    return res.json({ ok: true });
+  }
   try { await refundPayment(p, 'Refunded by admin'); } catch (e) { return bad(res, 'Refund failed: ' + e.message, 502); }
   await db.run(`UPDATE requests SET status='cancelled', updated=? WHERE id=? AND status IN ('accepted','confirmed')`, [now(), p.request_id]);
   res.json({ ok: true });
@@ -511,7 +722,7 @@ app.post('/api/admin/payments/:id/refund', need('admin'), wrap(async (req, res) 
 
 app.post('/api/admin/payments/:id/payout', need('admin'), wrap(async (req, res) => {
   const undo = !!req.body?.undo;
-  const r = await db.run(`UPDATE payments SET payout_at=?, payout_ref=?, updated=? WHERE id=? AND status='paid'`, [undo ? null : now(), undo ? '' : str(req.body?.ref, 40).trim(), now(), req.params.id]);
+  const r = await db.run(`UPDATE payments SET payout_at=?, payout_ref=?, updated=? WHERE id=? AND status='paid' AND kind<>'topup'`, [undo ? null : now(), undo ? '' : str(req.body?.ref, 40).trim(), now(), req.params.id]);
   if (!r.changes) return bad(res, 'Only completed payments can be marked as paid out.', 409);
   res.json({ ok: true });
 }));
@@ -525,7 +736,7 @@ const send = file => (req, res) => file ? res.set('Cache-Control', PROD ? 'publi
 const PAGES = ['index', 'app', 'astrologer', 'admin'];
 for (const pg of PAGES) { const f = pick('', pg + '.html'); app.get(pg === 'index' ? ['/', '/index.html'] : ['/' + pg, '/' + pg + '.html'], send(f)); }
 app.get('/css/style.css', send(pick('css', 'style.css')));
-for (const js of ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n']) app.get(`/js/${js}.js`, send(pick('js', js + '.js')));
+for (const js of ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat']) app.get(`/js/${js}.js`, send(pick('js', js + '.js')));
 const LIBS = { 'astronomy.browser.min.js': 'astronomy-engine/astronomy.browser.min.js', 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js': 'jspdf-autotable/dist/jspdf.plugin.autotable.min.js' };
 for (const w of [400, 500, 600, 700]) { const n = `inter-latin-${w}-normal.woff2`; app.get('/fonts/' + n, send([path.join(__dirname, 'public', 'fonts', n), path.join(__dirname, 'node_modules', '@fontsource', 'inter', 'files', n)].find(x => fs.existsSync(x)))); }
 for (const [n, f] of Object.entries(LIBS)) app.get('/lib/' + n, send([path.join(__dirname, 'public', 'lib', n), path.join(__dirname, 'node_modules', f)].find(x => fs.existsSync(x))));

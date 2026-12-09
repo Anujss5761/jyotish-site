@@ -23,7 +23,7 @@ $('af').onsubmit = async e => {
     if (mode === 'in') r = await api('/api/auth/login', { method: 'POST', body: { email: $('ae').value, password: $('ap').value } });
     else r = await api('/api/auth/signup', { method: 'POST', body: {
       role, name: $('an').value, email: $('ae').value, password: $('ap').value,
-      experience: $('ax').value, price: $('apr').value, languages: $('al').value, city: $('ac').value,
+      experience: $('ax').value, rate: $('apr').value, languages: $('al').value, city: $('ac').value,
       specialties: $('as').value, phone: $('aph').value, bio: $('ab').value } });
     location.href = home(r.user.role);
   } catch (err) { msg.textContent = err.message; btn.disabled = false; }
@@ -35,9 +35,10 @@ api('/api/me').then(me => location.replace(home(me.user.role))).catch(() => { })
 api('/api/astrologers').then(list => {
   $('alist').innerHTML = list.length ? '<div class="grid">' + list.slice(0, 6).map(a => `
     <article class="card ac"><div class="hd"><div class="av" aria-hidden="true">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3>
-    <span class="small mut">${esc(a.experience)} years${a.city ? ', ' + esc(a.city) : ''}</span></div></div>
+    <span class="small mut">${esc(a.experience)} year${a.experience == 1 ? '' : 's'}${a.city ? ', ' + esc(a.city) : ''}</span></div></div>
     <p class="small">${esc(a.specialties || 'Vedic astrology')}${a.languages ? '. ' + esc(a.languages) : ''}</p>
-    <div class="foot"><span class="price">₹${esc(a.price)}</span><span class="small mut">per consultation</span></div></article>`).join('') + '</div>'
+    ${Object.keys(a.cats || {}).length ? `<div class="cats">${Object.keys(a.cats).slice(0, 3).map(k => `<span class="cat">${esc(CATS[k])}</span>`).join('')}</div>` : ''}
+    <div class="foot"><span class="price">${esc(perMin(a.rate))}</span><span class="small mut"><span class="dot ${a.busy ? 'busy' : a.online ? 'on' : ''}" aria-hidden="true"></span>${a.busy ? 'In a chat' : a.online ? 'Online now' : 'Offline'}</span></div></article>`).join('') + '</div>'
     : '<p class="mut">Astrologers will appear here once the admin approves them.</p>';
 }).catch(() => { $('alist').innerHTML = '<p class="mut">Could not load astrologers.</p>'; });
 sync();

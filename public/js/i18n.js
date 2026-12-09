@@ -44,12 +44,14 @@
     // only names, numbers and punctuation: translate the names
     if (slots.length && !/[A-Za-z]/.test(key)) return key.replace(/\{(\d+)\}/g, (_, i) => slotHi(slots, +i));
     // sentence by sentence, then clause by clause
-    for (const sp of [/(?<=[.!?])\s+(?=[A-Z{“])/, /;\s+/]) {
+    for (const sp of [/(?<=[.!?])\s+(?=[A-Z{“(\d₹])/, /;\s+/]) {
       const parts = t.split(sp);
       if (parts.length > 1) { const hs = parts.map(x => tr(x)); if (hs.every(x => x != null)) return hs.join(sp.source.startsWith(';') ? '; ' : ' '); }
     }
     if (t === 'Sun' && lastWkd) return 'रवि';
     if (HI.tokens[t] != null) return HI.tokens[t];
+    // "..., preferred time: <what the user typed>"
+    let pt = t.match(/^(.*?), preferred time: (.+)$/); if (pt) { const a = tr(pt[1]); if (a) return a + ', पसंदीदा समय: ' + (tr(pt[2]) ?? pt[2]); }
     // "Label: rest"
     const m = t.match(/^([^:]{1,60}):\s+(.+)$/);
     if (m) { const a = tr(m[1]) ?? strip(tr(m[1] + ':'), ':'), b = tr(m[2]); if (a && b) return a + ': ' + b; }
@@ -103,7 +105,8 @@
       if (root.nodeType !== 1 || skip(root)) return;
       doAttrs(root);
       const it = D.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-        acceptNode: n => n.nodeType === 1 ? (skip(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) : NodeFilter.FILTER_ACCEPT
+        // text boxes: translate their hint text but never what people typed
+        acceptNode: n => n.nodeType === 1 ? (skip(n) ? ((n.tagName === 'TEXTAREA' && !n.closest('[translate="no"],.notr') && doAttrs(n)), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT) : NodeFilter.FILTER_ACCEPT
       });
       let n; while ((n = it.nextNode())) { if (n.nodeType === 3) doText(n); else doAttrs(n); }
     } finally { if (obs) obs.takeRecords(); busy = false; if (pend.length) onMut(pend); }
@@ -157,7 +160,9 @@
 
   // the English text of an element, whatever language is showing
   const enText = el => { let t = ''; const w = D.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) t += orig.has(n) ? orig.get(n) : n.nodeValue; return t; };
-  W.I18N = { enText, set, get: () => lang, apply, withEnglish, englishSync, tr, templ, refreshNames: () => { names(); } };
+  // other people's names (astrologers, users, chat partners) pass through untranslated
+  const addNames = list => { let ch = false; for (const v of list || []) { const t = String(v || '').trim(); if (t.length > 1 && !extra.has(t)) { extra.add(t); ch = true; } } if (ch) { tokRe = null; if (lang === 'hi') walk(D.body); } };
+  W.I18N = { addNames, enText, set, get: () => lang, apply, withEnglish, englishSync, tr, templ, refreshNames: () => { names(); } };
   const start = () => { apply(); obs.observe(D.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); };
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
 })();

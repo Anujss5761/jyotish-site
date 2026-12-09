@@ -89,8 +89,9 @@
 </section>
 <section id="v-astro" class="view" hidden>
 <h1>Astrologers</h1>
-<p class="lead">Every astrologer here has been reviewed by the site admin. Send a request with your preferred time. When the astrologer accepts, you pay securely online, and then you both see each other’s contact details.</p>
+<p class="lead">Every astrologer here has been reviewed by the site admin. <b>Chat now</b> with an online astrologer and pay per minute from your wallet, or <b>book a session</b> of 10 to 60 minutes. You talk in a private in-app chat or call, without sharing phone numbers.</p>
 <div class="toolbar"><label class="vh" for="aq">Search astrologers</label><input id="aq" type="search" placeholder="Search by name, language, city or specialty"></div>
+<div class="fchips" id="acat" role="group" aria-label="Filter by category"></div>
 <div id="alist"><p class="mut">Loading…</p></div>
 </section>
 <section id="v-req" class="view narrow" hidden>
@@ -103,8 +104,16 @@
 <h1>Payments</h1>
 <p class="lead">Pay with Google Pay, PhonePe, Paytm or any UPI app, or by card, net banking or wallet. Payments are processed securely by Razorpay. Your card or UPI details never reach this website.</p>
 <p class="small mut">See our <a href="/refund-policy">refund policy</a>, <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>, or <a href="/contact">contact us</a>.</p>
+<section class="card" id="wallet" aria-labelledby="h-wal"><div class="card-hd"><h2 id="h-wal">Wallet</h2><span class="small mut">For live chats paid per minute</span></div>
+<div class="wallet-amt" id="wbal">₹0</div>
+<form id="wform" novalidate><div class="amts" role="group" aria-label="Quick amounts">
+<button type="button" class="fchip" data-amt="100">₹100</button><button type="button" class="fchip" data-amt="200">₹200</button><button type="button" class="fchip" data-amt="500">₹500</button><button type="button" class="fchip" data-amt="1000">₹1,000</button></div>
+<div class="row" style="align-items:flex-end"><label style="margin:0">Amount to add (₹)<input id="wamt" type="number" min="10" max="50000" step="1" inputmode="numeric" value="200"></label><button type="submit" id="wadd">Add money</button></div>
+<p id="wmsg" class="small" aria-live="polite"></p></form>
+<details><summary>Wallet history</summary><div class="sc"><table><thead><tr><th>Date</th><th>Details</th><th class="num">Amount</th></tr></thead><tbody id="wtx"></tbody></table></div></details>
+</section>
 <div class="tiles" id="ptiles"></div>
-<div class="card sc"><table><thead><tr><th>Date</th><th>Astrologer</th><th class="num">Amount</th><th>Method</th><th>Status</th><th>Payment ID</th></tr></thead><tbody id="pbody"></tbody></table></div>
+<div class="card sc"><table><thead><tr><th>Date</th><th>For</th><th class="num">Amount</th><th>Method</th><th>Status</th><th>Payment ID</th></tr></thead><tbody id="pbody"></tbody></table></div>
 </section>
 <section id="v-acct" class="view narrow" hidden>
 <h1>Account</h1>
@@ -136,14 +145,18 @@
 </nav>
 <dialog id="rq" aria-labelledby="rqh"><form id="rqf" method="dialog">
 <h3 id="rqh">Request a consultation</h3>
+<label id="rqcatw">Category<select id="rqcat"></select></label>
+<div id="rqsess"><label>Session length<select id="rqmin"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
 <label>Preferred day and time<input id="rqt" maxlength="80" placeholder="For example: Saturday evening"></label>
-<label>Your phone or WhatsApp<input id="rqp" type="tel" maxlength="20" autocomplete="tel"></label>
+<label>Your phone or WhatsApp (optional)<input id="rqp" type="tel" maxlength="20" autocomplete="tel" placeholder="Leave empty to talk only in the app"></label></div>
 <label>What would you like to discuss?<textarea id="rqm" maxlength="800"></textarea></label>
+<p id="rqtot" class="small" aria-live="polite"></p>
 <p id="rqmsg" class="small err" aria-live="polite"></p>
 <div class="row"><button type="button" id="rqc" class="btn-ghost">Cancel</button><button type="submit" id="rqs">Send request</button></div>
 </form></dialog>
 <script src="/js/hi.js"></script>
 <script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/chat.js"></script>
 <script src="/js/user.js"></script>
 </body></html>

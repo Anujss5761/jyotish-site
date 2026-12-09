@@ -45,33 +45,70 @@
     add();
   }
 
-  // ---- astrologers ----
-  let astros = [], target = null;
+  // ---- astrologers: category filter, per-minute rates, chat now or book a session ----
+  let astros = [], target = null, cat = '', reqMode = 'session', wallet = null;
+  const offers = (a, c) => !Object.keys(a.cats).length || c in a.cats;
+  const rateIn = (a, c) => (c && a.cats[c]) || a.rate;
+  const fromRate = a => { const v = Object.values(a.cats); return v.length ? Math.min(...v) : a.rate; };
+  $('acat').innerHTML = `<button type="button" class="fchip" data-cat="" aria-pressed="true">All</button>` +
+    Object.entries(CATS).map(([k, n]) => `<button type="button" class="fchip" data-cat="${k}" aria-pressed="false">${esc(n)}</button>`).join('');
+  $('acat').onclick = e => {
+    const b = e.target.closest('[data-cat]'); if (!b) return; cat = b.dataset.cat;
+    $('acat').querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawAstros();
+  };
   const drawAstros = () => {
     const q = $('aq').value.trim().toLowerCase();
-    const list = astros.filter(a => !q || [a.name, a.languages, a.city, a.specialties, a.bio].join(' ').toLowerCase().includes(q));
+    const list = astros.filter(a => (!cat || offers(a, cat)) && (!q || [a.name, a.languages, a.city, a.specialties, a.bio, ...Object.keys(a.cats).map(k => CATS[k])].join(' ').toLowerCase().includes(q)));
     $('alist').innerHTML = list.length ? '<div class="grid">' + list.map(a => astroCard(a, true)).join('') + '</div>'
       : `<p class="mut">${astros.length ? 'No astrologer matches your search.' : 'No astrologers are available yet. Please check back soon.'}</p>`;
   };
   const loadAstros = async () => {
-    try { astros = await api('/api/astrologers'); drawAstros(); drawHomeAstros(); }
+    try { astros = await api('/api/astrologers'); window.I18N && I18N.addNames(astros.map(a => a.name)); drawAstros(); drawHomeAstros(); }
     catch (e) { $('alist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
   $('aq').oninput = drawAstros;
-  const openRequest = e => {
-    const b = e.target.closest('button[data-a]'); if (!b) return;
-    target = astros.find(a => a.id === b.dataset.a); if (!target) return;
-    $('rqh').textContent = 'Request a consultation with ' + target.name;
-    $('rqmsg').textContent = ''; $('rqs').disabled = false; $('rq').showModal();
+  const loadWallet = async () => { try { wallet = await api('/api/wallet'); } catch (e) { wallet = { balance: 0, tx: [] }; } drawWallet(); return wallet; };
+  const reqTotal = () => {
+    const r = rateIn(target, $('rqcat').value);
+    $('rqtot').innerHTML = reqMode === 'live'
+      ? `<b>${esc(perMin(r))}</b>, paid from your wallet only for the minutes you chat. Wallet balance: <b>${esc(rupees(wallet ? wallet.balance : 0))}</b>.`
+      : `<b>${esc(perMin(r))} × ${esc($('rqmin').value)} min = ${esc(r > 0 ? rupees(r * $('rqmin').value) : 'Free')}</b>. You pay after the astrologer accepts.`;
+  };
+  $('rqcat').onchange = reqTotal; $('rqmin').onchange = reqTotal;
+  const openRequest = async e => {
+    const b = e.target.closest('button[data-a], button[data-live]'); if (!b) return;
+    target = astros.find(a => a.id === (b.dataset.a || b.dataset.live)); if (!target) return;
+    reqMode = b.dataset.live ? 'live' : 'session';
+    const keys = Object.keys(target.cats);
+    $('rqcat').innerHTML = keys.length ? keys.map(k => `<option value="${k}"${k === cat ? ' selected' : ''}>${esc(CATS[k])} · ${esc(perMin(target.cats[k]))}</option>`).join('')
+      : `<option value="">General · ${esc(perMin(target.rate))}</option>`;
+    $('rqsess').hidden = reqMode === 'live';
+    $('rqh').textContent = (reqMode === 'live' ? 'Chat now with ' : 'Book a session with ') + target.name;
+    $('rqs').textContent = reqMode === 'live' ? 'Start chat' : 'Send request';
+    $('rqmsg').textContent = ''; $('rqs').disabled = false; reqTotal(); $('rq').showModal();
+    if (reqMode === 'live') { await loadWallet(); reqTotal(); }
   };
   $('alist').onclick = openRequest; $('homeastro').onclick = openRequest;
   $('rqc').onclick = () => $('rq').close();
   $('rqf').onsubmit = async e => {
     e.preventDefault(); $('rqs').disabled = true; $('rqmsg').textContent = '';
     try {
-      await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value } });
+      if (reqMode === 'live') {
+        const r = await api('/api/live', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, message: $('rqm').value } });
+        $('rq').close(); $('rqm').value = ''; openChat(r.requestId, { onClose: () => { loadReqs(); loadAstros(); } });
+        return;
+      }
+      await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, minutes: $('rqmin').value, preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value } });
       $('rq').close(); $('rqm').value = ''; showTab('req');
-    } catch (err) { $('rqmsg').textContent = err.message; $('rqs').disabled = false; }
+    } catch (err) {
+      $('rqs').disabled = false;
+      if (err.data && err.data.lowBalance) {
+        const add = Math.max(10, Math.ceil(err.data.need / 100));
+        $('rqmsg').innerHTML = `${esc(err.message)} <button type="button" class="btn-s" id="rqtop">Add ${esc(rupees(add * 100))} now</button>`;
+        $('rqtop').onclick = () => topUp(add, async () => { await loadWallet(); reqTotal(); $('rqmsg').textContent = 'Money added. Tap Start chat.'; });
+      } else if (err.data && err.data.requestId) { $('rq').close(); openChat(err.data.requestId, { onClose: loadReqs }); }
+      else $('rqmsg').textContent = err.message;
+    }
   };
 
   // ---- my requests ----
@@ -79,24 +116,30 @@
   const loadReqs = async () => {
     try {
       const rs = myReqs = await api('/api/requests/mine');
+      window.I18N && I18N.addNames(rs.map(r => r.astrologer));
       const due = rs.filter(r => r.payable).length, nb = $('reqbadge');
       if (nb) { nb.hidden = !due; nb.textContent = due || ''; nb.setAttribute('aria-label', due + ' payment due'); }
       drawConsult();
       $('rlist').innerHTML = rs.length ? rs.map(r => {
         const digits = (r.astroPhone || '').replace(/\D/g, '');
-        return `<article class="card req" id="req-${esc(r.id)}"><div>${badge(r.status)} <b>${esc(r.astrologer)}</b> <span class="small mut">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</span></div>
+        const kind = r.mode === 'live' ? `Live chat · ${perMin(r.rate)}${r.status === 'completed' ? ` · ${Math.ceil(r.usedSec / 60)} min, ${rupees(r.amount)}` : ''}`
+          : `${r.minutes ? `Session ${r.minutes} min · ` : ''}${r.amount > 0 ? rupees(r.amount) : 'Free'}`;
+        return `<article class="card req" id="req-${esc(r.id)}"><div>${badge(r.status)} <b>${esc(r.astrologer)}</b> <span class="small mut">${esc(kind)}</span>${r.catName ? ` <span class="cat">${esc(r.catName)}</span>` : ''}</div>
         <span class="small mut">Sent ${esc(fmtTime(r.created))}${r.preferred ? ', preferred time: ' + esc(r.preferred) : ''}</span>
         ${r.message ? `<p class="small">${esc(r.message)}</p>` : ''}
         ${r.note ? `<p class="small"><b>Astrologer’s note:</b> ${esc(r.note)}</p>` : ''}
         ${r.astroPhone ? `<p class="small ok">Contact: <a href="tel:${esc(digits)}">${esc(r.astroPhone)}</a> or <a href="https://wa.me/${esc(digits.length === 10 ? '91' + digits : digits)}" target="_blank" rel="noopener">WhatsApp</a></p>` : ''}
         ${r.status === 'pending' ? '<p class="small mut">Waiting for the astrologer to respond.</p>' : ''}
         ${r.payable ? `<p class="small"><b>The astrologer accepted.</b> Pay ${esc(rupees(r.amount))} to confirm your consultation and see their contact details.</p>` : ''}
-        ${r.status === 'confirmed' ? '<p class="small ok">Confirmed. Contact the astrologer to fix the exact time.</p>' : ''}
-        ${['pending', 'accepted'].includes(r.status) ? `<div class="acts">${r.payable ? `<button type="button" class="btn-s pay" data-pay="${esc(r.id)}">Pay ${esc(rupees(r.amount))}</button>` : ''}<button type="button" class="btn-s btn-ghost" data-c="${esc(r.id)}">Cancel request</button></div>` : ''}</article>`;
+        ${r.status === 'confirmed' ? '<p class="small ok">Confirmed. Open the chat to agree the time with the astrologer. You can also start a video or voice call from the chat.</p>' : ''}
+        ${r.status === 'active' ? '<p class="small ok">Your live chat is running.</p>' : ''}
+        ${r.chat || (r.mode === 'live' && r.status === 'pending') ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
+        ${['pending', 'accepted'].includes(r.status) && r.mode !== 'live' ? `<div class="acts">${r.payable ? `<button type="button" class="btn-s pay" data-pay="${esc(r.id)}">Pay ${esc(rupees(r.amount))}</button>` : ''}<button type="button" class="btn-s btn-ghost" data-c="${esc(r.id)}">Cancel request</button></div>` : ''}</article>`;
       }).join('') : `<div class="empty"><span class="ico">${ICON.req}</span><div class="txt"><h2>No requests yet</h2><p>Find an astrologer and send a request with your preferred time.</p></div><button type="button" class="btn-ghost" data-goto="astro">Find astrologer</button></div>`;
     } catch (e) { $('rlist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
   $('rlist').onclick = async e => {
+    const ch = e.target.closest('button[data-chat]'); if (ch) return openChat(ch.dataset.chat, { onClose: loadReqs });
     const pb = e.target.closest('button[data-pay]'); if (pb) return payFor(pb.dataset.pay, pb);
     const b = e.target.closest('button[data-c]'); if (!b) return;
     if (!(await askConfirm('Cancel this request?', 'Cancel request'))) return;
@@ -111,7 +154,7 @@
   // After a successful payment: show the confirmation and take the user straight to their confirmed booking.
   const afterPay = async (result, astro) => {
     if (result.status === 'paid') {
-      $('paydone').innerHTML = `<div class="success" role="status"><b>Payment successful.</b> Your consultation with ${esc(astro)} is confirmed. Their contact details are shown below, and the payment is saved in your Payments tab.</div>`;
+      $('paydone').innerHTML = `<div class="success" role="status"><b>Payment successful.</b> Your consultation with ${esc(astro)} is confirmed. Tap <b>Open chat</b> below to talk with them, and the payment is saved in your Payments tab.</div>`;
     } else payMsg('Your payment was received, but this request is no longer active, so a full refund has been started. It will appear in your Payments tab.');
     showTab('req'); await loadReqs();
     const card = document.getElementById('req-' + result.requestId); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -125,30 +168,54 @@
         if (!(await askConfirm(`Preview payment of ${rupees(o.amount)} to ${astro}. No real money is charged in the preview.`, 'Pay (test)'))) { btn.disabled = false; return; }
         return afterPay(await api('/api/payments/verify', { method: 'POST', body: { orderId: o.orderId, paymentId: 'pay_preview_' + Date.now(), signature: 'preview' } }), astro);
       }
-      await loadRazorpay();
-      const rzp = new window.Razorpay({
-        key: o.keyId, amount: o.amount, currency: o.currency, name: o.name, description: o.description, order_id: o.orderId, prefill: o.prefill,
-        theme: { color: '#3a3fa8' },
-        // UPI first (Google Pay, PhonePe, Paytm, BHIM and other UPI apps), then Razorpay's usual cards, net banking and wallets
-        config: { display: { blocks: { upi: { name: 'Pay with UPI: Google Pay, PhonePe, Paytm', instruments: [{ method: 'upi' }] } }, sequence: ['block.upi'], preferences: { show_default_blocks: true } } },
-        handler: async resp => {
-          payMsg('Confirming your payment…');
-          try { const r = await api('/api/payments/verify', { method: 'POST', body: { orderId: o.orderId, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature } }); payMsg(''); afterPay(r, astro); }
-          catch (e) { payMsg(e.message); loadReqs(); }
-        },
-        modal: { ondismiss: () => { btn.disabled = false; } }
-      });
-      rzp.on('payment.failed', r => payMsg('Payment failed: ' + ((r.error && r.error.description) || 'please try again') + '. If money was deducted, it will be refunded automatically.'));
-      rzp.open();
+      await checkout(o, r => afterPay(r, astro), payMsg, () => { btn.disabled = false; }, loadReqs);
     } catch (e) { payMsg(e.message); btn.disabled = false; }
   };
+  // Razorpay window, used for consultations and wallet top-ups
+  async function checkout(o, done, say, dismissed, onError) {
+    await loadRazorpay();
+    const rzp = new window.Razorpay({
+      key: o.keyId, amount: o.amount, currency: o.currency, name: o.name, description: o.description, order_id: o.orderId, prefill: o.prefill,
+      theme: { color: '#3a3fa8' },
+      // UPI first (Google Pay, PhonePe, Paytm, BHIM and other UPI apps), then Razorpay's usual cards, net banking and wallets
+      config: { display: { blocks: { upi: { name: 'Pay with UPI: Google Pay, PhonePe, Paytm', instruments: [{ method: 'upi' }] } }, sequence: ['block.upi'], preferences: { show_default_blocks: true } } },
+      handler: async resp => {
+        say('Confirming your payment…');
+        try { const r = await api('/api/payments/verify', { method: 'POST', body: { orderId: o.orderId, paymentId: resp.razorpay_payment_id, signature: resp.razorpay_signature } }); say(''); done(r); }
+        catch (e) { say(e.message); onError && onError(); }
+      },
+      modal: { ondismiss: () => dismissed && dismissed() }
+    });
+    rzp.on('payment.failed', r => say('Payment failed: ' + ((r.error && r.error.description) || 'please try again') + '. If money was deducted, it will be refunded automatically.'));
+    rzp.open();
+  }
+
+  // ---- wallet ----
+  const WKIND = { topup: 'Money added', chat: 'Live chat', refund: 'Refund', adjust: 'Adjustment' };
+  function drawWallet() {
+    if (!wallet) return;
+    $('wbal').textContent = rupees(wallet.balance);
+    $('wtx').innerHTML = wallet.tx.map(t => `<tr><td>${esc(fmtTime(t.created))}</td><td>${esc(WKIND[t.kind] || t.kind)}${t.note ? `<br><span class="small mut">${esc(t.note)}</span>` : ''}</td>
+      <td class="num ${t.amount > 0 ? 'ok' : ''}"><b>${t.amount > 0 ? '+' : '−'}${esc(rupees(Math.abs(t.amount)))}</b></td></tr>`).join('') || '<tr><td colspan="3" class="mut">No wallet activity yet.</td></tr>';
+  }
+  async function topUp(rupeesAmt, done) {
+    const say = t => { $('wmsg').className = 'small'; $('wmsg').textContent = t; if ($('rq').open) $('rqmsg').textContent = t; };
+    try {
+      const o = await api('/api/wallet/topup', { method: 'POST', body: { amount: rupeesAmt } });
+      await checkout(o, async () => { await loadWallet(); $('wmsg').className = 'small ok'; $('wmsg').textContent = `${rupees(o.amount)} added to your wallet.`; done && done(); }, say);
+    } catch (e) { $('wmsg').className = 'small err'; $('wmsg').textContent = e.message; if ($('rq').open) $('rqmsg').textContent = e.message; }
+  }
+  $('wform').onclick = e => { const b = e.target.closest('[data-amt]'); if (b) { $('wamt').value = b.dataset.amt; $('wamt').focus(); } };
+  $('wform').onsubmit = e => { e.preventDefault(); topUp(Number($('wamt').value)); };
   const loadPays = async () => {
+    loadWallet();
     try {
       const ps = await api('/api/payments/mine');
-      const sum = st => ps.filter(p => st.includes(p.status)).reduce((t, p) => t + p.amount, 0);
+      // money actually paid = consultations + wallet top-ups (live chats are paid from the wallet)
+      const sum = st => ps.filter(p => st.includes(p.status) && p.kind !== 'chat').reduce((t, p) => t + p.amount, 0);
       $('ptiles').innerHTML = [['Total paid', rupees(sum(['paid']))], ['Refunded', rupees(sum(['refunded', 'refund_pending']))], ['Payments', ps.filter(p => p.status === 'paid').length]]
         .map(([l, n]) => `<div class="tile"><b>${esc(n)}</b><span>${l}</span></div>`).join('');
-      $('pbody').innerHTML = ps.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${esc(p.astrologer)}</td><td class="num">${esc(rupees(p.amount))}</td><td>${esc(METHOD[p.method] || p.method || '—')}</td><td>${badge(p.status)}</td><td class="small">${esc(p.paymentId || '—')}</td></tr>`).join('')
+      $('pbody').innerHTML = ps.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${p.kind === 'topup' ? 'Wallet top-up' : esc(p.astrologer) + (p.kind === 'chat' ? ' <span class="cat">Live chat</span>' : '')}</td><td class="num">${esc(rupees(p.amount))}</td><td>${esc(METHOD[p.method] || p.method || '—')}</td><td>${badge(p.status)}</td><td class="small">${esc(p.paymentId || '—')}</td></tr>`).join('')
         || '<tr><td colspan="6" class="mut">No payments yet.</td></tr>';
     } catch (e) { $('pbody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`; }
   };
@@ -160,11 +227,16 @@
     sun: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
   };
   function astroCard(a, full) {
+    const st = a.busy ? ['busy', 'In a chat now'] : a.online ? ['on', 'Online now'] : ['', 'Offline'], keys = Object.keys(a.cats);
+    const price = cat && a.cats[cat] ? perMin(a.cats[cat]) : (keys.length > 1 && new Set(Object.values(a.cats)).size > 1 ? 'from ' : '') + perMin(fromRate(a));
     return `<article class="card ac"><div class="hd"><div class="av" aria-hidden="true">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3>
-      <span class="small mut">${esc(a.experience)} years${a.city ? ', ' + esc(a.city) : ''}</span></div></div>
+      <span class="small mut">${esc(a.experience)} year${a.experience == 1 ? '' : 's'}${a.city ? ', ' + esc(a.city) : ''}</span><div class="astat"><span class="dot ${st[0]}" aria-hidden="true"></span>${st[1]}</div></div></div>
+      ${keys.length ? `<div class="cats">${keys.slice(0, full ? 10 : 3).map(k => `<span class="cat">${esc(CATS[k])}</span>`).join('')}${!full && keys.length > 3 ? `<span class="cat">+${keys.length - 3}</span>` : ''}</div>` : ''}
       <p class="small">${esc(a.specialties || 'Vedic astrology')}${a.languages ? '. ' + esc(a.languages) : ''}</p>
       ${full ? `<p class="small mut">${esc(a.bio.length > 200 ? a.bio.slice(0, 200) + '…' : a.bio)}</p>` : ''}
-      <div class="foot"><span class="price">₹${esc(a.price)}</span><button type="button" class="btn-s btn-outline" data-a="${esc(a.id)}" aria-label="Request a consultation with ${esc(a.name)}">Request</button></div></article>`;
+      <div class="rates"><span class="rate">${esc(price)}</span></div>
+      <div class="acts"><button type="button" class="btn-s" data-live="${esc(a.id)}"${a.online && !a.busy ? '' : ' disabled'} aria-label="Chat now with ${esc(a.name)}">Chat now</button>
+      <button type="button" class="btn-s btn-outline" data-a="${esc(a.id)}" aria-label="Book a session with ${esc(a.name)}">Book session</button></div></article>`;
   }
   const first = me.user.name.split(/\s+/)[0], hr = new Date().getHours();
   $('hello').textContent = (hr < 12 ? 'Good morning, ' : hr < 17 ? 'Good afternoon, ' : 'Good evening, ') + first;
@@ -197,17 +269,18 @@
   };
   $('check-body').addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.ci; if (i === undefined) return; const cb = $('todo').querySelectorAll('.ti input[type=checkbox]')[+i]; if (cb) cb.click(); });
   const drawConsult = () => {
-    const pick = ['accepted', 'confirmed', 'pending'].map(s => myReqs.find(r => r.status === s && (s !== 'accepted' || r.payable))).find(Boolean) || myReqs.find(r => r.status === 'accepted');
+    const pick = ['active', 'accepted', 'confirmed', 'pending'].map(s => myReqs.find(r => r.status === s && (s !== 'accepted' || r.payable))).find(Boolean) || myReqs.find(r => r.status === 'accepted');
     $('consult-badge').innerHTML = pick ? badge(pick.status) : '';
     if (!pick) { $('consult-body').innerHTML = `<p class="small mut">No active consultation. Browse verified astrologers and send a request.</p><button type="button" class="btn-s btn-ghost" data-goto="astro">Find astrologer</button>`; return; }
     const d = (pick.astroPhone || '').replace(/\D/g, ''), wa = d.length === 10 ? '91' + d : d;
     $('consult-body').innerHTML = `<div class="ac"><div class="hd"><div class="av lg" aria-hidden="true">${esc(initials(pick.astrologer))}</div><div><b>${esc(pick.astrologer)}</b><div class="small mut">${esc(pick.preferred || 'Time to be agreed')}</div></div></div></div>
-      <div class="kv"><span class="mut">${pick.status === 'confirmed' ? 'Paid' : 'Fee'}</span><b>${pick.amount > 0 ? esc(rupees(pick.amount)) : 'Free'}</b></div>
+      <div class="kv"><span class="mut">${pick.mode === 'live' ? 'Rate' : pick.status === 'confirmed' ? 'Paid' : 'Fee'}</span><b>${pick.mode === 'live' ? esc(perMin(pick.rate)) : pick.amount > 0 ? esc(rupees(pick.amount)) : 'Free'}</b></div>
       ${pick.payable ? `<button type="button" class="pay" data-pay="${esc(pick.id)}">Pay ${esc(rupees(pick.amount))} to confirm</button>`
+        : pick.chat ? `<div class="acts" style="margin:0"><button type="button" data-chat="${esc(pick.id)}">Open chat</button>${pick.astroPhone ? `<a class="btn-like ghost" href="tel:${esc(d)}">Call</a>` : ''}</div>`
         : pick.astroPhone ? `<div class="acts" style="margin:0"><a class="btn-like" href="tel:${esc(d)}">Call ${esc(pick.astroPhone)}</a><a class="btn-like ghost" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></div>`
         : '<p class="small mut">Waiting for the astrologer to respond.</p>'}`;
   };
-  $('consult-body').addEventListener('click', e => { const b = e.target.closest('button[data-pay]'); if (b) payFor(b.dataset.pay, b); });
+  $('consult-body').addEventListener('click', e => { const c = e.target.closest('button[data-chat]'); if (c) return openChat(c.dataset.chat, { onClose: loadReqs }); const b = e.target.closest('button[data-pay]'); if (b) payFor(b.dataset.pay, b); });
   const drawHomeAstros = () => { $('homeastro').innerHTML = astros.length ? astros.slice(0, 3).map(a => astroCard(a, false)).join('') : '<p class="small mut">Astrologers will appear here once the admin approves them.</p>'; };
   const drawFamily = () => {
     const ps = (window.KV && window.KV['jk-profiles']) || [];

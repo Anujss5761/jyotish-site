@@ -24,9 +24,11 @@ const PAGES = {
 <h2>Accounts</h2>
 <p>You must give accurate details and keep your password private. You must be 18 or older to pay for a consultation. We may suspend accounts that misuse the website, harass others or break the law.</p>
 <h2>Consultations and payments</h2>
-<ul><li>Each astrologer sets their own price, shown in Indian rupees (₹) on their profile before you request a consultation.</li>
+<ul><li>Each astrologer sets their own rate per minute in Indian rupees (₹), which can differ by category, and it is shown before you book or chat.</li>
+<li><b>Booked sessions:</b> you choose a length (for example 15 minutes) and pay rate × minutes only after the astrologer accepts your request.</li>
+<li><b>Live chats:</b> you add money to your wallet first. A live chat is charged from the wallet for each started minute after the first 15 seconds, and stops automatically when your balance runs out. If the connection drops, you are charged only up to the last moment both of you were connected.</li>
 <li>You pay only after the astrologer accepts your request. Payments are processed by Razorpay; we never see or store your card, UPI or bank details.</li>
-<li>After payment, you and the astrologer see each other’s contact details and agree on the time of the consultation.</li>
+<li>You and the astrologer talk in the private in-app chat, or in a video or voice call room opened from the chat (provided by Jitsi Meet). Phone numbers are shared only if you give yours and the astrologer chooses to share theirs.</li>
 ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the rest to the astrologer.</li>` : ''}
 <li>Refunds follow our <a href="/refund-policy">refund and cancellation policy</a>.</li></ul>
 <h2>Astrologers</h2>
@@ -42,7 +44,8 @@ ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the 
 <h2>What we collect</h2>
 <ul><li><b>Account details:</b> name, email address and a securely hashed password.</li>
 <li><b>Birth details and checklist history</b> you save, so you can see your kundli and progress on any device.</li>
-<li><b>Consultation requests:</b> preferred time, message and the phone number you give for the astrologer.</li>
+<li><b>Consultation requests and chats:</b> preferred time, category, messages you exchange in the in-app chat, and any phone number you choose to give. Chat messages are kept so both of you can see the conversation again and so we can resolve disputes.</li>
+<li><b>Wallet:</b> money added, live chat charges and refunds.</li>
 <li><b>Astrologers:</b> profile details, phone number and payout details (UPI ID or bank account) so we can pay them.</li>
 <li><b>Payments:</b> amount, status and Razorpay reference numbers. Card, UPI and bank details are handled by Razorpay and never reach us.</li></ul>
 <h2>How we use it</h2>
@@ -50,7 +53,7 @@ ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the 
 <h2>Who can see it</h2>
 <ul><li>An astrologer sees your phone number only after you pay for a consultation they accepted.</li>
 <li>Astrologers’ payout details are visible only to the site admin.</li>
-<li>Razorpay processes payments under its own privacy policy. Our hosting and database providers store the data for us.</li></ul>
+<li>Razorpay processes payments under its own privacy policy. Video and voice calls run on Jitsi Meet under its own privacy policy; we don’t record them. Our hosting and database providers store the data for us.</li></ul>
 <h2>How long we keep it</h2>
 <p>Until you delete your account from the Account page. Records of completed payments are kept as required for accounting and tax.</p>
 <h2>Cookies</h2>
@@ -70,6 +73,10 @@ ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the 
 <ul><li>If the consultation does not happen because the astrologer did not attend, write to us within 7 days for a full refund.</li>
 <li>If you want to cancel after paying, write to us before the consultation takes place. We will refund in full if the astrologer agrees or has not yet started.</li>
 <li>Once a consultation has been completed, it cannot be refunded, because the astrologer’s time has been used.</li></ul>
+<h2>Wallet and live chats</h2>
+<ul><li>You can ask for unused wallet money to be refunded to your original payment method at any time.</li>
+<li>Money already used for live chat minutes is not refunded, except when a chat failed because of a problem on our side or the astrologer’s side. Then we refund those minutes to your wallet.</li>
+<li>If a live chat ends because the connection dropped, you are charged only up to the last moment both of you were connected.</li></ul>
 <h2>How refunds are paid</h2>
 <p>Refunds go back to the original payment method (UPI, card, net banking or wallet) through Razorpay. They usually reach you within 5 to 7 working days, depending on your bank.</p>
 <h2>How to ask</h2>

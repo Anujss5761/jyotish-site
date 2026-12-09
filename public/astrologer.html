@@ -29,7 +29,10 @@
 <div id="status"></div>
 <section id="v-req" class="view">
 <h1>Consultation requests</h1>
-<p class="lead">Accept requests you can take. Paid consultations show the user’s contact details once payment is confirmed.</p>
+<p class="lead">Go online to take live chats paid per minute, and accept booked sessions. You talk with users in the private in-app chat or call room, so your phone number stays private unless you choose to share it.</p>
+<section class="card switch" aria-labelledby="h-onl"><div><h2 id="h-onl" style="margin:0 0 2px">Live chat</h2><p class="small mut" id="onltxt" style="margin:0">You are offline. Users can still book sessions.</p></div>
+<button type="button" id="onlb" class="btn-s" aria-pressed="false">Go online</button></section>
+<div id="livein" aria-live="assertive"></div>
 <div class="tiles" id="rtiles"></div>
 <div id="rlist"><p class="mut">Loading…</p></div>
 </section>
@@ -52,12 +55,16 @@
 </section>
 <section id="v-prof" class="view narrow" hidden>
 <h1>My public profile</h1>
-<p class="lead">Users see everything here except your phone number, which is shared only after they pay for a consultation you accepted.</p>
+<p class="lead">Users see your rates, categories and profile. Your phone number is seen only by the admin unless you choose to share it.</p>
 <form id="pf2" class="card" novalidate>
-<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70"></label><label>Price per consultation (₹)<input id="apr" type="number" min="0" max="100000"></label></div>
+<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70"></label><label>Base rate (₹ per minute)<input id="arate" type="number" min="0" max="1000" step="1" inputmode="numeric"></label></div>
+<fieldset><legend>Categories you offer</legend>
+<p class="small mut" style="margin:0 0 6px">Tick each category you take. Leave its rate empty to use your base rate, or enter a different ₹ per minute.</p>
+<div class="catgrid" id="acats"></div></fieldset>
 <div class="row"><label>Languages<input id="al" maxlength="120"></label><label>City<input id="ac" maxlength="60"></label></div>
 <label>Specialties<input id="as" maxlength="200"></label>
-<label>Phone or WhatsApp<input id="aph" type="tel" maxlength="20"></label>
+<label>Phone or WhatsApp (for the admin)<input id="aph" type="tel" maxlength="20"></label>
+<label class="chk"><input type="checkbox" id="ashare"> Also share my phone number with users after they pay for a booked session</label>
 <label>Short bio<textarea id="ab" maxlength="1200"></textarea></label>
 <button type="submit" class="btn-s">Save profile</button><p id="pmsg" class="small" aria-live="polite"></p>
 </form>
@@ -97,5 +104,6 @@
 <script src="/js/hi.js"></script>
 <script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/chat.js"></script>
 <script src="/js/astro.js"></script>
 </body></html>

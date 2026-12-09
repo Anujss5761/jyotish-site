@@ -11,10 +11,23 @@
   const drawStatus = a => { const s = STATUS[a.status] || STATUS.pending; $('status').innerHTML = a.status === 'approved' ? '' : `<div class="${s[0]}" role="status">${badge(a.status)} ${esc(s[1])}</div>`; };
 
   // ---- profile ----
-  const F = { ax: 'experience', apr: 'price', al: 'languages', ac: 'city', as: 'specialties', aph: 'phone', ab: 'bio' };
-  const loadProf = async () => { const a = await api('/api/astro/me'); for (const [k, f] of Object.entries(F)) $(k).value = a[f] ?? ''; drawStatus(a); return a; };
+  const F = { ax: 'experience', al: 'languages', ac: 'city', as: 'specialties', aph: 'phone', ab: 'bio' };
+  $('acats').innerHTML = Object.entries(CATS).map(([k, n]) => `<div class="catrow"><label><input type="checkbox" data-cat="${k}"> ${esc(n)}</label>
+    <input type="number" min="0" max="1000" step="1" inputmode="numeric" data-rate="${k}" placeholder="Base" aria-label="${esc(n)} rate, rupees per minute (empty uses base rate)"></div>`).join('');
+  $('acats').onchange = e => { const k = e.target.dataset.cat; if (k) $('acats').querySelector(`[data-rate="${k}"]`).disabled = !e.target.checked; };
+  const loadProf = async () => {
+    const a = await api('/api/astro/me'); for (const [k, f] of Object.entries(F)) $(k).value = a[f] ?? '';
+    $('arate').value = a.baseRate ? a.baseRate / 100 : ''; $('ashare').checked = !!a.share_phone;
+    for (const k of Object.keys(CATS)) {
+      const on = k in (a.cats || {}), box = $('acats').querySelector(`[data-cat="${k}"]`), inp = $('acats').querySelector(`[data-rate="${k}"]`);
+      box.checked = on; inp.disabled = !on; inp.value = on && a.cats[k] > 0 ? a.cats[k] / 100 : '';
+    }
+    drawStatus(a); return a;
+  };
   $('pf2').onsubmit = async e => {
     e.preventDefault(); const body = {}; for (const [k, f] of Object.entries(F)) body[f] = $(k).value;
+    body.rate = $('arate').value; body.sharePhone = $('ashare').checked; body.cats = {};
+    $('acats').querySelectorAll('[data-cat]').forEach(b => { if (b.checked) body.cats[b.dataset.cat] = $('acats').querySelector(`[data-rate="${b.dataset.cat}"]`).value; });
     try { await api('/api/astro/me', { method: 'PUT', body }); $('pmsg').className = 'small ok'; $('pmsg').textContent = 'Profile saved.'; loadProf(); }
     catch (err) { $('pmsg').className = 'small err'; $('pmsg').textContent = err.message; }
   };
@@ -23,25 +36,50 @@
   let pending = null;
   const ACTIONS = { pending: [['accepted', 'Accept', 'btn-ok'], ['declined', 'Decline', 'btn-no']], accepted: [['declined', 'Decline', 'btn-no']],
     confirmed: [['completed', 'Mark completed', 'btn-ok'], ['declined', 'Decline and refund', 'btn-no']] };
+  const what = r => r.mode === 'live' ? `Live chat · ${perMin(r.rate)}` : r.minutes ? `Session ${r.minutes} min · ${r.amount > 0 ? rupees(r.amount) : 'Free'}` : (r.amount > 0 ? rupees(r.amount) : 'Free');
+  const title0 = document.title; let lastLive = '';
   const loadReqs = async () => {
     try {
       const rs = await api('/api/astro/requests');
+      window.I18N && I18N.addNames(rs.map(r => r.user));
       const c = s => rs.filter(r => r.status === s).length;
+      // incoming live chats are shown on top, with sound-free alerts (title and vibration)
+      const live = rs.filter(r => r.mode === 'live' && (r.status === 'pending' || r.status === 'active'));
+      $('livein').innerHTML = live.map(r => `<article class="card ${r.status === 'pending' ? 'livecall' : ''}"><div class="switch"><div>${badge(r.status)} <b>${esc(r.user)}</b> wants to chat now
+        <div class="small mut">${esc([r.catName, perMin(r.rate)].filter(Boolean).join(' · '))}${r.message ? ' · ' + esc(r.message) : ''}</div></div>
+        <div class="acts">${r.status === 'pending' ? `<button type="button" class="btn-s btn-ok" data-live="${esc(r.id)}" data-s="accepted">Accept and chat</button><button type="button" class="btn-s btn-no" data-live="${esc(r.id)}" data-s="declined">Decline</button>`
+          : `<button type="button" class="btn-s" data-chat="${esc(r.id)}">Open chat</button>`}</div></div></article>`).join('');
+      const pend = live.filter(r => r.status === 'pending').map(r => r.id).join();
+      document.title = live.some(r => r.status === 'pending') ? '(1) New live chat · ' + title0 : title0;
+      if (pend && pend !== lastLive) { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (x) { } }
+      lastLive = pend;
       const nb = $('newbadge'); if (nb) { nb.hidden = !c('pending'); nb.textContent = c('pending') || ''; nb.setAttribute('aria-label', c('pending') + ' new'); }
       $('rtiles').innerHTML = [['New', c('pending')], ['Awaiting payment', c('accepted')], ['Confirmed', c('confirmed')], ['Completed', c('completed')]]
         .map(([l, n]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
       $('rlist').innerHTML = rs.length ? rs.map(r => {
         const digits = (r.phone || '').replace(/\D/g, '');
-        return `<article class="card req"><div>${badge(r.status)} <b>${esc(r.user)}</b> <span class="small mut">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</span></div>
+        return `<article class="card req"><div>${badge(r.status)} <b>${esc(r.user)}</b> <span class="small mut">${esc(what(r))}</span>${r.catName ? ` <span class="cat">${esc(r.catName)}</span>` : ''}</div>
         <span class="small mut">Received ${esc(fmtTime(r.created))}${r.preferred ? ', preferred time: ' + esc(r.preferred) : ''}</span>
         ${r.message ? `<p class="small">${esc(r.message)}</p>` : ''}
         ${r.note ? `<p class="small"><b>Your note:</b> ${esc(r.note)}</p>` : ''}
         ${r.phone ? `<p class="small ok">Contact: <a href="tel:${esc(digits)}">${esc(r.phone)}</a> or <a href="https://wa.me/${esc(digits.length === 10 ? '91' + digits : digits)}" target="_blank" rel="noopener">WhatsApp</a></p>` : (r.status === 'pending' ? `<p class="small mut">${r.amount > 0 ? 'After you accept, the user pays online. Their phone number appears once payment is confirmed.' : 'Accept to see the user’s phone number.'}</p>` : r.status === 'accepted' ? `<p class="small mut">Waiting for the user to pay ${esc(rupees(r.amount))}.</p>` : '')}
-        ${(ACTIONS[r.status] || []).length ? `<div class="acts">${ACTIONS[r.status].map(([s, l, cls]) => `<button type="button" class="btn-s ${cls}" data-id="${esc(r.id)}" data-s="${s}" data-l="${esc(l)}">${l}</button>`).join('')}</div>` : ''}</article>`;
+        ${r.chat ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
+        ${r.mode !== 'live' && (ACTIONS[r.status] || []).length ? `<div class="acts">${ACTIONS[r.status].map(([s, l, cls]) => `<button type="button" class="btn-s ${cls}" data-id="${esc(r.id)}" data-s="${s}" data-l="${esc(l)}">${l}</button>`).join('')}</div>` : ''}</article>`;
       }).join('') : '<p class="mut">No requests yet. Requests from users will appear here.</p>';
     } catch (e) { $('rlist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
-  $('rlist').onclick = e => {
+  const chatClick = async e => {
+    const c = e.target.closest('button[data-chat]'); if (c) { openChat(c.dataset.chat, { onClose: loadReqs }); return true; }
+    const l = e.target.closest('button[data-live]'); if (!l) return false;
+    l.disabled = true;
+    try { await api('/api/astro/requests/' + encodeURIComponent(l.dataset.live), { method: 'POST', body: { status: l.dataset.s } }); if (l.dataset.s === 'accepted') openChat(l.dataset.live, { onClose: loadReqs }); }
+    catch (x) { alertBox(x.message); }
+    loadReqs(); return true;
+  };
+  const alertBox = t => { $('livein').insertAdjacentHTML('afterbegin', `<p class="err small" role="alert">${esc(t)}</p>`); };
+  $('livein').onclick = chatClick;
+  $('rlist').onclick = async e => {
+    if (await chatClick(e)) return;
     const b = e.target.closest('button[data-id]'); if (!b) return;
     pending = { id: b.dataset.id, status: b.dataset.s };
     $('ndh').textContent = b.dataset.l + ' this request'; $('nds').textContent = b.dataset.l; $('ndmsg').textContent = ''; $('nds').disabled = false; $('nd').showModal();
@@ -76,11 +114,11 @@
   const loadPays = async () => {
     loadPayout();
     try {
-      const d = await api('/api/astro/payments'), t = d.totals;
+      const d = await api('/api/astro/payments'), t = d.totals; window.I18N && I18N.addNames(d.payments.map(p => p.user));
       $('feeinfo').textContent = d.feePercent ? `The platform keeps ${d.feePercent}% of each payment. The site admin pays out your share and marks it here.` : 'The site admin pays out your earnings and marks each payment here when done.';
       $('ptiles').innerHTML = [['Collected', t.collected], ['Platform fee', t.fee], ['Your earnings', t.earned], ['Paid out to you', t.paidOut], ['Waiting for payout', t.pending], ['Refunded to users', t.refunded]]
         .map(([l, n]) => `<div class="tile"><b>${esc(rupees(n))}</b><span>${l}</span></div>`).join('');
-      $('pbody').innerHTML = d.payments.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${esc(p.user)}</td><td class="num">${esc(rupees(p.amount))}</td><td class="num">${esc(rupees(p.fee))}</td><td class="num"><b>${esc(rupees(p.net))}</b></td><td>${esc(METHOD[p.method] || p.method || '—')}</td><td>${badge(p.status)}</td><td>${p.status !== 'paid' ? '—' : p.payoutAt ? esc(fmtDate(p.payoutAt)) : '<span class="small mut">Not yet</span>'}</td><td class="small">${esc(p.payoutRef || '—')}</td></tr>`).join('')
+      $('pbody').innerHTML = d.payments.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${esc(p.user)}${p.kind === 'chat' ? ' <span class="cat">Live chat</span>' : ''}</td><td class="num">${esc(rupees(p.amount))}</td><td class="num">${esc(rupees(p.fee))}</td><td class="num"><b>${esc(rupees(p.net))}</b></td><td>${esc(METHOD[p.method] || p.method || '—')}</td><td>${badge(p.status)}</td><td>${p.status !== 'paid' ? '—' : p.payoutAt ? esc(fmtDate(p.payoutAt)) : '<span class="small mut">Not yet</span>'}</td><td class="small">${esc(p.payoutRef || '—')}</td></tr>`).join('')
         || '<tr><td colspan="9" class="mut">No payments yet. Payments appear here when users pay for consultations you accepted.</td></tr>';
     } catch (e) { $('pbody').innerHTML = `<tr><td colspan="9" class="err">${esc(e.message)}</td></tr>`; }
   };
@@ -100,6 +138,21 @@
     try { await api('/api/me', { method: 'DELETE', body: { password: $('dpw').value } }); location.replace('/'); }
     catch (e) { $('dmsg').textContent = e.message; }
   };
+
+  // ---- online for live chat ----
+  let online = false, timer = null;
+  const drawOnline = () => {
+    $('onlb').textContent = online ? 'Go offline' : 'Go online'; $('onlb').setAttribute('aria-pressed', String(online));
+    $('onlb').className = 'btn-s ' + (online ? 'btn-no' : 'btn-ok');
+    $('onltxt').innerHTML = online ? '<span class="dot on" aria-hidden="true"></span>You are online. Keep this page open; new live chats appear here.' : 'You are offline. Users can still book sessions.';
+    clearInterval(timer); timer = setInterval(() => { if (online || !$('v-req').hidden) loadReqs(); }, online ? 5000 : 30000);
+  };
+  $('onlb').onclick = async () => {
+    try { const r = await api('/api/astro/online', { method: 'POST', body: { on: !online } }); online = r.online; drawOnline(); }
+    catch (e) { $('onltxt').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+  api('/api/astro/me').then(a => { online = !!(a && a.isOnline); drawOnline(); }).catch(() => drawOnline());
+  // closing the page goes offline by itself: the server stops counting you as online two minutes after the last check-in
 
   drawStatus(me.astrologer || { status: 'pending' });
   wireTabs(v => { if (v === 'req') loadReqs(); if (v === 'prof') loadProf(); if (v === 'pay') loadPays(); });

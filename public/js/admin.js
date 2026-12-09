@@ -43,7 +43,7 @@
       || '<tr><td colspan="8" class="mut">No accounts match.</td></tr>';
   };
   let qt;
-  const loadUsers = async () => { try { users = await api('/api/admin/users?q=' + encodeURIComponent($('uq').value)); drawUsers(); } catch (e) { err(e); } };
+  const loadUsers = async () => { try { users = await api('/api/admin/users?q=' + encodeURIComponent($('uq').value)); window.I18N && I18N.addNames(users.map(u => u.name)); drawUsers(); } catch (e) { err(e); } };
   $('uq').oninput = () => { clearTimeout(qt); qt = setTimeout(loadUsers, 300); };
   $('ur').onchange = drawUsers;
   $('ubody').onclick = async e => {
@@ -60,6 +60,7 @@
   const loadAstro = async () => {
     try {
       const rs = await api('/api/admin/astrologers');
+      window.I18N && I18N.addNames(rs.map(r => r.name));
       $('alist').innerHTML = rs.length ? '<div class="grid">' + rs.map(a => `<article class="card ac">
         <div class="hd"><div class="av">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3><span class="small mut">${esc(a.email)}</span></div></div>
         <div>${badge(a.status)}${a.disabled ? ' ' + badge('disabled') : ''}</div>
@@ -83,7 +84,8 @@
   const loadReq = async () => {
     try {
       const rs = await api('/api/admin/requests');
-      $('rbody').innerHTML = rs.map(r => `<tr><td>${esc(fmtTime(r.created))}</td><td>${esc(r.user_name || 'Deleted user')}</td><td>${esc(r.astro_name || 'Deleted astrologer')}</td><td class="num">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</td><td>${esc(r.preferred || '—')}</td><td>${badge(r.status)}</td><td>${esc(fmtTime(r.updated))}</td></tr>`).join('')
+      window.I18N && I18N.addNames(rs.flatMap(r => [r.user_name, r.astro_name]));
+      $('rbody').innerHTML = rs.map(r => `<tr><td>${esc(fmtTime(r.created))}</td><td>${esc(r.user_name || 'Deleted user')}</td><td>${esc(r.astro_name || 'Deleted astrologer')}<br><span class="small mut">${r.mode === 'live' ? 'Live chat' : r.minutes ? `Session ${r.minutes} min` : 'Session'}${r.cat && CATS[r.cat] ? ' · ' + esc(CATS[r.cat]) : ''}</span></td><td class="num">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</td><td>${esc(r.preferred || '—')}</td><td>${badge(r.status)}</td><td>${esc(fmtTime(r.updated))}</td></tr>`).join('')
         || '<tr><td colspan="7" class="mut">No requests yet.</td></tr>';
     } catch (e) { err(e); }
   };
@@ -92,19 +94,21 @@
   let pays = [];
   const drawPays = () => {
     const f = $('pf').value, rows = pays.filter(p => !f || (f === 'owed' ? p.status === 'paid' && !p.payoutAt : f === 'refunded' ? ['refunded', 'refund_pending'].includes(p.status) : p.status === f));
-    $('pbody').innerHTML = rows.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${esc(p.user)}</td><td>${esc(p.astrologer)}</td><td class="num">${esc(rupees(p.amount))}</td><td class="num">${esc(rupees(p.fee))}</td><td class="num">${esc(rupees(p.net))}</td>
+    $('pbody').innerHTML = rows.map(p => `<tr><td>${esc(fmtTime(p.created))}</td><td>${esc(p.user)}</td><td>${p.kind === 'topup' ? '<span class="mut">Wallet top-up</span>' : esc(p.astrologer) + (p.kind === 'chat' ? ' <span class="cat">Live chat</span>' : '')}</td><td class="num">${esc(rupees(p.amount))}</td><td class="num">${esc(rupees(p.fee))}</td><td class="num">${esc(rupees(p.net))}</td>
       <td>${esc(METHOD[p.method] || p.method || '—')}</td><td>${badge(p.status)}</td><td>${p.status !== 'paid' ? '—' : p.payoutAt ? esc(fmtDate(p.payoutAt)) : '<span class="small mut">Owed</span>'}</td><td class="small">${esc(p.payoutRef || '—')}</td><td class="small">${esc(p.paymentId || p.orderId)}</td>
-      <td>${p.status === 'paid' ? (p.payoutAt ? `<button type="button" class="btn-s btn-ghost" data-p="${esc(p.id)}" data-a="unpayout">Undo payout</button>`
+      <td>${p.status === 'paid' && p.kind === 'topup' ? `<button type="button" class="btn-s btn-no" data-p="${esc(p.id)}" data-a="refund" data-n="${esc(rupees(p.amount))}">Refund</button>`
+        : p.status === 'paid' ? (p.payoutAt ? `<button type="button" class="btn-s btn-ghost" data-p="${esc(p.id)}" data-a="unpayout">Undo payout</button>`
         : `<button type="button" class="btn-s btn-ok" data-p="${esc(p.id)}" data-a="payout">Mark paid out</button> <button type="button" class="btn-s btn-no" data-p="${esc(p.id)}" data-a="refund" data-n="${esc(rupees(p.amount))}">Refund</button>`) : ''}</td></tr>`).join('')
       || '<tr><td colspan="12" class="mut">No payments match.</td></tr>';
   };
   const loadPays = async () => {
     try {
-      const [ps, s] = await Promise.all([api('/api/admin/payments'), api('/api/admin/stats')]); pays = ps;
-      const paid = ps.filter(p => p.status === 'paid'), sum = (a, f) => a.reduce((t, p) => t + f(p), 0);
+      const [ps, s] = await Promise.all([api('/api/admin/payments'), api('/api/admin/stats')]); pays = ps; window.I18N && I18N.addNames(ps.flatMap(p => [p.user, p.astrologer]));
+      // money in = consultations + wallet top-ups; earnings = consultations + live chats paid from wallets
+      const paid = ps.filter(p => p.status === 'paid'), earn = paid.filter(p => p.kind !== 'topup'), sum = (a, f) => a.reduce((t, p) => t + f(p), 0);
       $('paywarn').innerHTML = payWarn(s.payments);
-      $('ptiles').innerHTML = [['Collected', sum(paid, p => p.amount)], ['Platform fees', sum(paid, p => p.fee)], ['Owed to astrologers', sum(paid.filter(p => !p.payoutAt), p => p.net)],
-        ['Paid out', sum(paid.filter(p => p.payoutAt), p => p.net)], ['Refunded', sum(ps.filter(p => ['refunded', 'refund_pending'].includes(p.status)), p => p.amount)]]
+      $('ptiles').innerHTML = [['Collected', sum(paid.filter(p => p.kind !== 'chat'), p => p.amount)], ['Platform fees', sum(earn, p => p.fee)], ['Owed to astrologers', sum(earn.filter(p => !p.payoutAt), p => p.net)],
+        ['Paid out', sum(earn.filter(p => p.payoutAt), p => p.net)], ['Held in user wallets', s.payments.walletHeld || 0], ['Refunded', sum(ps.filter(p => p.kind !== 'chat' && ['refunded', 'refund_pending'].includes(p.status)), p => p.amount)]]
         .map(([l, n]) => `<div class="tile"><b>${esc(rupees(n))}</b><span>${l}</span></div>`).join('');
       drawPays(); loadDue();
     } catch (e) { err(e); }

@@ -110,6 +110,13 @@ Open each page afterwards. Anything highlighted in yellow is still missing. Read
 - **Personal data:** the site stores names, emails, birth details and phone numbers. Add a privacy policy page saying what you collect and why, and only use the data to run the site. India's DPDP Act applies to this kind of data.
 - **Security built in:** passwords are hashed with bcrypt. Logins use secure http-only cookies, and login attempts are rate-limited. Every API route checks the user's role, and phone numbers are shared only after an astrologer accepts.
 
+## Per-minute pricing, live chat and wallet
+- **Astrologers** set a base rate in ₹ per minute under **My profile**, tick the categories they offer, and can give any category its own rate. Their phone number is private unless they tick "share my phone number".
+- **Booked sessions:** the user picks a category and 10, 15, 30 or 60 minutes, and pays rate × minutes through Razorpay after the astrologer accepts. They then talk in the private in-app chat. The astrologer taps **Start session** to run the timer, and the chat closes when time is up.
+- **Live chat (Chat now):** the astrologer taps **Go online** on the Requests page and keeps that page open. Users add money to their **Wallet** (Payments page) and tap **Chat now**. The chat is charged per started minute from the wallet (the first 15 seconds are free) and stops automatically when the money runs out. If someone closes the window, it ends after about 90 seconds and bills only the time both were there.
+- **Calls without phone numbers:** every chat has a **Video or voice call** button that opens a free private Jitsi Meet room in a new tab. Jitsi may ask whoever opens the room first to sign in with Google or GitHub.
+- **Money:** wallet top-ups come into your Razorpay account like any payment. Live chat earnings appear in the astrologer's earnings and in Admin → Payouts due, like sessions. Admin can refund a live chat back to the user's wallet, or refund an unused top-up to the user's bank or UPI.
+
 ## Running on your own computer (optional)
 The pages only work through the website server. Opening `index.html` directly, or with VS Code's Live Server, shows a yellow message instead.
 1. Install **Node.js 20 or newer** from nodejs.org.
