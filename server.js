@@ -732,14 +732,37 @@ app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 // Only these files are ever sent to browsers. They may live in public/ (normal layout) or all in one
 // folder next to server.js (handy when uploading from a phone), so server code is never exposed.
 const pick = (sub, name) => [path.join(__dirname, 'public', sub, name), path.join(__dirname, name)].find(f => fs.existsSync(f));
-const send = file => (req, res) => file ? res.set('Cache-Control', PROD ? 'public, max-age=3600' : 'no-store').sendFile(file) : bad(res, 'File missing on the server.', 404);
+// Every update changes VER, so browsers always load matching versions of the pages, scripts and styles
+// (an old cached script next to a new page can stop the page from loading).
+const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat'];
+const ASSETS = [['css', 'style.css'], ...JS.map(j => ['js', j + '.js'])].map(([d, n]) => [`/${d}/${n}`, pick(d, n)]);
+const VER = crypto.createHash('sha1').update(ASSETS.map(([, f]) => f ? fs.readFileSync(f) : '').join('|')).digest('hex').slice(0, 10);
+const send = file => (req, res) => {
+  if (!file) return bad(res, 'File missing on the server.', 404);
+  res.set('Cache-Control', !PROD ? 'no-store' : req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache').sendFile(file);
+};
 const PAGES = ['index', 'app', 'astrologer', 'admin'];
-for (const pg of PAGES) { const f = pick('', pg + '.html'); app.get(pg === 'index' ? ['/', '/index.html'] : ['/' + pg, '/' + pg + '.html'], send(f)); }
-app.get('/css/style.css', send(pick('css', 'style.css')));
-for (const js of ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat']) app.get(`/js/${js}.js`, send(pick('js', js + '.js')));
+for (const pg of PAGES) {
+  const f = pick('', pg + '.html');
+  const html = f ? fs.readFileSync(f, 'utf8').replace(/(src|href)="(\/(?:js|css)\/[a-z0-9]+\.(?:js|css))"/g, `$1="$2?v=${VER}"`) : null;
+  app.get(pg === 'index' ? ['/', '/index.html'] : ['/' + pg, '/' + pg + '.html'], (req, res) =>
+    html ? res.set('Cache-Control', PROD ? 'no-cache' : 'no-store').type('html').send(html) : bad(res, 'File missing on the server.', 404));
+}
+for (const [url, file] of ASSETS) app.get(url, send(file));
 const LIBS = { 'astronomy.browser.min.js': 'astronomy-engine/astronomy.browser.min.js', 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js': 'jspdf-autotable/dist/jspdf.plugin.autotable.min.js' };
 for (const w of [400, 500, 600, 700]) { const n = `inter-latin-${w}-normal.woff2`; app.get('/fonts/' + n, send([path.join(__dirname, 'public', 'fonts', n), path.join(__dirname, 'node_modules', '@fontsource', 'inter', 'files', n)].find(x => fs.existsSync(x)))); }
 for (const [n, f] of Object.entries(LIBS)) app.get('/lib/' + n, send([path.join(__dirname, 'public', 'lib', n), path.join(__dirname, 'node_modules', f)].find(x => fs.existsSync(x))));
+// ---------- installable app (Android app via PWABuilder / Trusted Web Activity) ----------
+app.get('/manifest.webmanifest', (req, res) => res.set('Cache-Control', PROD ? 'public, max-age=3600' : 'no-store').type('application/manifest+json').sendFile(pick('', 'manifest.webmanifest')));
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('text/javascript').sendFile(pick('', 'sw.js')));
+app.get('/offline.html', send(pick('', 'offline.html')));
+for (const ic of ['icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png']) app.get('/icons/' + ic, send(pick('icons', ic)));
+// Proves to Android that the app and this website belong together, so the app opens without a browser bar.
+// Set TWA_PACKAGE (e.g. com.jyotishkundli.app) and TWA_SHA256 (one or more fingerprints, comma-separated) in Render.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const pkg = str(process.env.TWA_PACKAGE, 200), fps = String(process.env.TWA_SHA256 || '').split(',').map(s => s.trim().toUpperCase()).filter(s => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
+  res.set('Cache-Control', 'public, max-age=300').json(pkg && fps.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fps } }] : []);
+});
 // Terms, Privacy, Refund and Contact pages (filled from environment variables; see legal.js)
 const legal = require('./legal');
 for (const k of legal.kinds) app.get(['/' + k, '/' + k + '.html'], (req, res) => res.set('Cache-Control', PROD ? 'public, max-age=600' : 'no-store').type('html').send(legal.render(k, process.env)));

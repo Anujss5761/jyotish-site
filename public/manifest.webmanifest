@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Jyotish Kundli",
+  "short_name": "Kundli",
+  "description": "Vedic kundli, daily remedies and verified astrologers: chat or book a session.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f9",
+  "theme_color": "#3a3fa8",
+  "lang": "en-IN",
+  "categories": ["lifestyle", "education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

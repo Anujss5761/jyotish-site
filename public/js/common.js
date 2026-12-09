@@ -1,4 +1,6 @@
 // Shared helpers for every page
+// Installable app: register the small offline helper (not in the preview)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.JK_PREVIEW) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
 // Opened as a file or with a static server (like VS Code Live Server)? The pages need the Node server for accounts and data.
 (() => {
   if (window.JK_PREVIEW) return;

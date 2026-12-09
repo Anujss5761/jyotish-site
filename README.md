@@ -117,6 +117,16 @@ Open each page afterwards. Anything highlighted in yellow is still missing. Read
 - **Calls without phone numbers:** every chat has a **Video or voice call** button that opens a free private Jitsi Meet room in a new tab. Jitsi may ask whoever opens the room first to sign in with Google or GitHub.
 - **Money:** wallet top-ups come into your Razorpay account like any payment. Live chat earnings appear in the astrologer's earnings and in Admin → Payouts due, like sessions. Admin can refund a live chat back to the user's wallet, or refund an unused top-up to the user's bank or UPI.
 
+## Android app (from your live website)
+The website is installable as an app. On Android, Chrome offers **Install app** in its ⋮ menu. To make a real APK or Play Store app:
+1. Go to **pwabuilder.com**, enter your Render link (for example `https://jyotish-kundli.onrender.com`) and click **Start**.
+2. Click **Package for stores → Android → Generate package**. Keep the suggested package ID or set your own (for example `com.jyotishkundli.app`). Leave "Signing key" as **New** (or **Use mine** if you have one).
+3. Download the zip. It contains the **APK** (to install on phones), the **AAB** (for Google Play), your **signing key** and a file `assetlinks.json`. **Keep the signing key and its passwords safe**: you need the same key for every future update.
+4. Open `assetlinks.json` and copy the `package_name` and the fingerprint (`XX:XX:...`). In Render → Environment add `TWA_PACKAGE` = the package name and `TWA_SHA256` = the fingerprint, then Save.
+5. Check `https://your-link/.well-known/assetlinks.json` shows them. Install the APK: it opens full-screen without a browser bar.
+If you publish on Google Play with Play App Signing, also add Play's fingerprint (Play Console → App integrity) to `TWA_SHA256`, separated by a comma.
+The app always shows your live website, so website updates appear in the app automatically.
+
 ## Running on your own computer (optional)
 The pages only work through the website server. Opening `index.html` directly, or with VS Code's Live Server, shows a yellow message instead.
 1. Install **Node.js 20 or newer** from nodejs.org.

@@ -34,3 +34,7 @@ services:
         sync: false
       - key: BUSINESS_ADDRESS
         sync: false
+      - key: TWA_PACKAGE
+        sync: false
+      - key: TWA_SHA256
+        sync: false
