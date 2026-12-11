@@ -12,6 +12,7 @@
         <div class="chat-who"><h3 id="chath"></h3><span class="small mut" id="chatsub"></span></div>
         <a class="btn-s btn-ghost" id="chatcall" target="_blank" rel="noopener" hidden>Video or voice call</a></header>
       <div class="chat-bar" id="chatbar" aria-live="polite"></div>
+      <div id="chatpin"></div>
       <ol class="chat-msgs" id="chatlist" aria-live="polite" aria-label="Messages"></ol>
       <form class="chat-in" id="chatf"><label class="vh" for="chatt">Message</label><textarea id="chatt" rows="1" maxlength="1000" placeholder="Type a message"></textarea>
         <button type="submit" id="chats">Send</button></form>
@@ -50,6 +51,8 @@
       const lbl = { completed: 'This chat has ended.', declined: 'The astrologer could not take this chat.', missed: 'No answer this time. Try again later or book a session.', cancelled: 'This chat was cancelled.' }[s.status] || '';
       h = `<span>${esc(lbl)}${s.mode === 'live' && s.status === 'completed' ? ` ${Math.ceil((s.usedSec || 0) / 60)} min, ${esc(rupees(s.amount))}.` : ''}${s.note && s.status === 'completed' ? ' (' + esc(s.note) + ')' : ''}</span>`;
     }
+    // booked voice or video session: one tap opens the private call room (text chat stays available)
+    if (!live && s.status === 'confirmed' && ['voice', 'video'].includes(s.medium) && s.callUrl) h += `<a class="btn-like btn-s callbtn" href="${esc(s.callUrl)}" target="_blank" rel="noopener">${s.medium === 'voice' ? 'Start voice call' : 'Start video call'}</a>`;
     b.innerHTML = h; b.hidden = !h;
   }
 
@@ -58,7 +61,9 @@
     for (const m of list) {
       if (seen.has(m.id)) continue; seen.add(m.id); last = Math.max(last, m.created);
       const li = document.createElement('li'); li.className = 'msg ' + (m.mine ? 'me' : 'them');
-      li.innerHTML = `<p>${esc(m.body).replace(/\n/g, '<br>')}</p><time class="small">${esc(new Date(m.created).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))}</time>`;
+      const bd = /^Birth details\n/.test(m.body);
+      if (bd) li.classList.add('msg-bd');
+      li.innerHTML = `<p>${bd ? '<b>' + esc(m.body.split('\n')[0]) + '</b><br>' + m.body.split('\n').slice(1).map(esc).join('<br>') : esc(m.body).replace(/\n/g, '<br>')}</p><time class="small">${esc(new Date(m.created).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))}</time>`;
       ol.appendChild(li);
     }
     if (!ol.children.length) ol.innerHTML = '<li class="msg-empty small mut">No messages yet. Say namaste!</li>';
@@ -71,8 +76,14 @@
       const s = await api(`/api/chat/${rid}?after=${last}`);
       skew = s.now - Date.now(); state = s; window.I18N && I18N.addNames([s.other]);
       $('chath').textContent = s.other;
-      $('chatsub').textContent = [s.mode === 'live' ? 'Live chat' : `Session, ${s.minutes} min`, s.cat].filter(Boolean).join(' · ');
+      $('chatsub').textContent = [s.mode === 'live' ? 'Live chat' : `${MEDIUM[s.medium] || 'Chat'} session, ${s.minutes} min`, s.cat].filter(Boolean).join(' · ');
+      $('chatcall').textContent = s.medium === 'voice' ? 'Voice call' : s.medium === 'video' ? 'Video call' : 'Video or voice call';
       const call = $('chatcall'); call.hidden = !s.callUrl; if (s.callUrl) call.href = s.callUrl;
+      // birth details pinned at the top for the astrologer (open until the session starts)
+      if (s.birth && !$('chatpin').dataset.done) {
+        $('chatpin').dataset.done = '1';
+        $('chatpin').innerHTML = s.role === 'astro' ? `<details class="bd chat-pin"><summary class="bd-hd">Birth details: ${esc(s.birth.name)}</summary>${birthCard(s.birth, '').replace('<div class="bd"><div class="bd-hd"></div>', '<div>')}</details>` : '';
+      }
       $('chatt').disabled = $('chats').disabled = !s.open;
       $('chatt').placeholder = s.open ? 'Type a message' : 'This chat is closed';
       draw(s.messages); bar();
@@ -95,7 +106,7 @@
   window.openChat = async (id, opts = {}) => {
     if (!dlg) build();
     rid = id; onClose = opts.onClose || null; state = null; seen = new Set(); last = 0; warned = false;
-    $('chatlist').innerHTML = ''; $('chath').textContent = 'Loading…'; $('chatsub').textContent = ''; $('chatbar').hidden = true; msg('');
+    $('chatlist').innerHTML = ''; $('chatpin').innerHTML = ''; delete $('chatpin').dataset.done; $('chath').textContent = 'Loading…'; $('chatsub').textContent = ''; $('chatbar').hidden = true; msg('');
     dlg.showModal(); document.body.classList.add('chat-open');
     await load(); $('chatt').focus();
     stopPoll(); poll = setInterval(load, 2500);

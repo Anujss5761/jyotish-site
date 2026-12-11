@@ -18,6 +18,7 @@
   const loadProf = async () => {
     const a = await api('/api/astro/me'); for (const [k, f] of Object.entries(F)) $(k).value = a[f] ?? '';
     $('arate').value = a.baseRate ? a.baseRate / 100 : ''; $('ashare').checked = !!a.share_phone;
+    $('avoice').value = a.voice_rate > 0 ? a.voice_rate / 100 : ''; $('avideo').value = a.video_rate > 0 ? a.video_rate / 100 : '';
     for (const k of Object.keys(CATS)) {
       const on = k in (a.cats || {}), box = $('acats').querySelector(`[data-cat="${k}"]`), inp = $('acats').querySelector(`[data-rate="${k}"]`);
       box.checked = on; inp.disabled = !on; inp.value = on && a.cats[k] > 0 ? a.cats[k] / 100 : '';
@@ -27,6 +28,7 @@
   $('pf2').onsubmit = async e => {
     e.preventDefault(); const body = {}; for (const [k, f] of Object.entries(F)) body[f] = $(k).value;
     body.rate = $('arate').value; body.sharePhone = $('ashare').checked; body.cats = {};
+    body.voiceRate = $('avoice').value; body.videoRate = $('avideo').value;
     $('acats').querySelectorAll('[data-cat]').forEach(b => { if (b.checked) body.cats[b.dataset.cat] = $('acats').querySelector(`[data-rate="${b.dataset.cat}"]`).value; });
     try { await api('/api/astro/me', { method: 'PUT', body }); $('pmsg').className = 'small ok'; $('pmsg').textContent = 'Profile saved.'; loadProf(); }
     catch (err) { $('pmsg').className = 'small err'; $('pmsg').textContent = err.message; }
@@ -36,7 +38,7 @@
   let pending = null;
   const ACTIONS = { pending: [['accepted', 'Accept', 'btn-ok'], ['declined', 'Decline', 'btn-no']], accepted: [['declined', 'Decline', 'btn-no']],
     confirmed: [['completed', 'Mark completed', 'btn-ok'], ['declined', 'Decline and refund', 'btn-no']] };
-  const what = r => r.mode === 'live' ? `Live chat · ${perMin(r.rate)}` : r.minutes ? `Session ${r.minutes} min · ${r.amount > 0 ? rupees(r.amount) : 'Free'}` : (r.amount > 0 ? rupees(r.amount) : 'Free');
+  const what = r => r.mode === 'live' ? `Live chat · ${perMin(r.rate)}` : r.minutes ? `${MEDIUM[r.medium] || 'Chat'} · ${r.minutes} min · ${r.amount > 0 ? rupees(r.amount) : 'Free'}` : (r.amount > 0 ? rupees(r.amount) : 'Free');
   const title0 = document.title; let lastLive = '';
   const loadReqs = async () => {
     try {
@@ -46,7 +48,7 @@
       // incoming live chats are shown on top, with sound-free alerts (title and vibration)
       const live = rs.filter(r => r.mode === 'live' && (r.status === 'pending' || r.status === 'active'));
       $('livein').innerHTML = live.map(r => `<article class="card ${r.status === 'pending' ? 'livecall' : ''}"><div class="switch"><div>${badge(r.status)} <b>${esc(r.user)}</b> wants to chat now
-        <div class="small mut">${esc([r.catName, perMin(r.rate)].filter(Boolean).join(' · '))}${r.message ? ' · ' + esc(r.message) : ''}</div></div>
+        <div class="small mut">${esc([r.catName, perMin(r.rate)].filter(Boolean).join(' · '))}${r.message ? ' · ' + esc(r.message) : ''}</div>${r.status === 'pending' ? birthCard(r.birth, 'Check birth details before accepting') : ''}</div>
         <div class="acts">${r.status === 'pending' ? `<button type="button" class="btn-s btn-ok" data-live="${esc(r.id)}" data-s="accepted">Accept and chat</button><button type="button" class="btn-s btn-no" data-live="${esc(r.id)}" data-s="declined">Decline</button>`
           : `<button type="button" class="btn-s" data-chat="${esc(r.id)}">Open chat</button>`}</div></div></article>`).join('');
       const pend = live.filter(r => r.status === 'pending').map(r => r.id).join();
@@ -63,6 +65,7 @@
         ${r.message ? `<p class="small">${esc(r.message)}</p>` : ''}
         ${r.note ? `<p class="small"><b>Your note:</b> ${esc(r.note)}</p>` : ''}
         ${r.phone ? `<p class="small ok">Contact: <a href="tel:${esc(digits)}">${esc(r.phone)}</a> or <a href="https://wa.me/${esc(digits.length === 10 ? '91' + digits : digits)}" target="_blank" rel="noopener">WhatsApp</a></p>` : (r.status === 'pending' ? `<p class="small mut">${r.amount > 0 ? 'After you accept, the user pays online. Their phone number appears once payment is confirmed.' : 'Accept to see the user’s phone number.'}</p>` : r.status === 'accepted' ? `<p class="small mut">Waiting for the user to pay ${esc(rupees(r.amount))}.</p>` : '')}
+        ${r.birth && ['pending', 'accepted', 'confirmed'].includes(r.status) ? birthCard(r.birth) : r.birth ? `<details class="small"><summary>Birth details: ${esc(r.birth.name)}</summary>${birthCard(r.birth)}</details>` : ''}
         ${r.chat ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
         ${r.mode !== 'live' && (ACTIONS[r.status] || []).length ? `<div class="acts">${ACTIONS[r.status].map(([s, l, cls]) => `<button type="button" class="btn-s ${cls}" data-id="${esc(r.id)}" data-s="${s}" data-l="${esc(l)}">${l}</button>`).join('')}</div>` : ''}</article>`;
       }).join('') : '<p class="mut">No requests yet. Requests from users will appear here.</p>';

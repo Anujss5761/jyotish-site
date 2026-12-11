@@ -250,6 +250,9 @@ const parseCats = s => { try { const o = JSON.parse(s || '{}'); return o && type
 // paise per minute; profiles from before per-minute pricing had one price per consultation (treated as 15 minutes)
 const baseRate = a => a.rate > 0 ? a.rate : (a.price > 0 ? Math.round(a.price * 100 / 15) : 0);
 const rateFor = (a, cat) => { const v = Number(parseCats(a.cats)[cat]); return v > 0 ? v : baseRate(a); };
+// chat uses the category or base rate; voice and video calls have their own per-minute prices
+const MEDIA = ['chat', 'voice', 'video'];
+const mediumRate = (a, cat, medium) => medium === 'voice' ? a.voice_rate : medium === 'video' ? a.video_rate : rateFor(a, cat);
 const isOnline = a => !!a.online && Number(a.seen) > now() - ONLINE_MS;
 const rupeesIn = v => Math.round(Math.min(1000, Math.max(0, Number(v) || 0)) * 100);
 const newRoom = () => 'JyotishKundli-' + crypto.randomBytes(9).toString('hex');
@@ -265,12 +268,15 @@ async function saveAstro(uid, b, status) {
     await db.run('UPDATE astrologers SET cats=? WHERE user_id=?', [JSON.stringify(cats), uid]);
   }
   // new astrologers keep their phone number private unless they choose to share it
+  if (b.voiceRate !== undefined) await db.run('UPDATE astrologers SET voice_rate=? WHERE user_id=?', [rupeesIn(b.voiceRate), uid]);
+  if (b.videoRate !== undefined) await db.run('UPDATE astrologers SET video_rate=? WHERE user_id=?', [rupeesIn(b.videoRate), uid]);
   if (b.sharePhone !== undefined || !ex) await db.run('UPDATE astrologers SET share_phone=? WHERE user_id=?', [b.sharePhone ? 1 : 0, uid]);
 }
 const astroPublic = (r, busy) => {
   const base = baseRate(r), cats = parseCats(r.cats);
   return { id: r.user_id, name: r.name, experience: r.experience, languages: r.languages, specialties: r.specialties, price: r.price, city: r.city, bio: r.bio,
     rate: base, cats: Object.fromEntries(Object.keys(CATS).filter(k => k in cats).map(k => [k, cats[k] > 0 ? cats[k] : base])),
+    voice: r.voice_rate > 0 ? r.voice_rate : null, video: r.video_rate > 0 ? r.video_rate : null,
     online: isOnline(r), busy: !!(busy && busy.has(r.user_id)) };
 };
 
@@ -282,7 +288,7 @@ app.get('/api/astrologers', wrap(async (req, res) => {
   res.json(rows.map(r => astroPublic(r, busy)));
 }));
 
-app.get('/api/config/categories', (req, res) => res.json({ categories: CATS, minutes: MINUTES, liveMin: LIVE_MIN }));
+app.get('/api/config/categories', (req, res) => res.json({ categories: CATS, minutes: MINUTES, liveMin: LIVE_MIN, media: MEDIA }));
 app.get('/api/astro/me', need('astrologer'), wrap(async (req, res) => {
   const a = await db.get('SELECT * FROM astrologers WHERE user_id=?', [req.user.id]);
   res.json(a ? { ...a, baseRate: baseRate(a), cats: parseCats(a.cats), isOnline: isOnline(a) } : a);
@@ -320,6 +326,30 @@ app.put('/api/astro/me', need('astrologer'), wrap(async (req, res) => {
 }));
 
 // ---------- consultation requests ----------
+// Birth details for the consultation: name, gender, date, time (or not known) and place
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function readBirth(res, b) {
+  b = b && typeof b === 'object' ? b : {};
+  const name = str(b.name, 80).trim(), gender = ['Male', 'Female', 'Other'].includes(b.gender) ? b.gender : '', dob = str(b.dob, 10), place = str(b.place, 120).trim();
+  const unknown = !!b.tobUnknown, tob = unknown ? '' : str(b.tob, 5);
+  const fail = m => { bad(res, m); return null; };
+  if (name.length < 2) return fail('Enter the name of the person the consultation is for.');
+  const m = dob.match(/^(\d{4})-(\d{2})-(\d{2})$/), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3]));
+  if (!d || d.getUTCDate() !== +m[3] || +m[1] < 1900 || d.getTime() > Date.now()) return fail('Enter a valid date of birth.');
+  if (!unknown && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tob)) return fail('Enter the birth time, or tick “I don’t know the birth time”.');
+  if (place.length < 2) return fail('Enter the place of birth (town or city).');
+  return { name, gender, dob, tob, tobUnknown: unknown, place };
+}
+const birthText = x => {
+  const [y, mo, d] = x.dob.split('-').map(Number);
+  let t = 'Not known';
+  if (x.tob) { const [h, mi] = x.tob.split(':').map(Number); t = `${(h % 12) || 12}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+  return `Birth details\nName: ${x.name}${x.gender ? `\nGender: ${x.gender}` : ''}\nDate of birth: ${d} ${MONTHS[mo - 1]} ${y}\nTime of birth: ${t}\nPlace of birth: ${x.place}`;
+};
+const parseBirth = s => { try { const o = JSON.parse(s || ''); return o && o.dob ? o : null; } catch { return null; } };
+// first chat message, so the astrologer sees the details before the consultation starts
+const addBirthMsg = (rid, uid, x) => db.run('INSERT INTO messages (id,request_id,sender_id,body,created) VALUES (?,?,?,?,?)', [id(), rid, uid, birthText(x), now()]);
+
 // Shared checks for booking a session or starting a live chat
 async function pickAstro(res, astroId, catIn) {
   const a = await db.get(`SELECT a.* FROM astrologers a JOIN users u ON u.id=a.user_id WHERE a.user_id=? AND a.status='approved' AND u.disabled=0`, [str(astroId, 60)]);
@@ -333,23 +363,30 @@ async function pickAstro(res, astroId, catIn) {
 app.post('/api/requests', need('user'), limit('req', 20, 36e5), wrap(async (req, res) => {
   const b = req.body || {};
   const p = await pickAstro(res, b.astrologerId, b.cat); if (!p) return;
+  const birth = readBirth(res, b.birth); if (!birth) return;
   const phone = str(b.phone, 20);
   if (phone && phone.replace(/\D/g, '').length < 10) return bad(res, 'Enter a phone number with at least 10 digits, or leave it empty to talk in the app.');
   const open = await db.get(`SELECT COUNT(*) AS c FROM requests WHERE user_id=? AND astrologer_id=? AND status IN ('pending','accepted','confirmed','active')`, [req.user.id, p.a.user_id]);
   if (open.c > 0) return bad(res, 'You already have an open request with this astrologer.', 409);
+  const medium = MEDIA.includes(b.medium) ? b.medium : 'chat';
+  if (medium !== 'chat' && !(mediumRate(p.a, p.cat, medium) > 0)) return bad(res, `This astrologer doesn’t offer ${medium} calls.`);
+  if (medium !== 'chat') p.rate = mediumRate(p.a, p.cat, medium);
   let minutes = int(b.minutes, 0, 600), amount;
   // Older astrologer profiles with one price per consultation keep that price when no length is chosen
-  if (!minutes && !(p.a.rate > 0) && p.a.price > 0) amount = p.a.price * 100;
+  if (!minutes && medium === 'chat' && !(p.a.rate > 0) && p.a.price > 0) amount = p.a.price * 100;
   else { if (!MINUTES.includes(minutes)) minutes = 15; amount = p.rate * minutes; }
-  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [id(), req.user.id, p.a.user_id, 'pending', str(b.preferred, 80), str(b.message, 800), phone, '', now(), now(), amount, 'session', p.cat, minutes, p.rate, newRoom()]);
-  res.json({ ok: true });
+  const rid = id();
+  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room,birth,medium) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [rid, req.user.id, p.a.user_id, 'pending', str(b.preferred, 80), str(b.message, 800), phone, '', now(), now(), amount, 'session', p.cat, minutes, p.rate, newRoom(), JSON.stringify(birth), medium]);
+  await addBirthMsg(rid, req.user.id, birth);
+  res.json({ ok: true, requestId: rid });
 }));
 
 // Live chat paid per minute from the wallet: the astrologer must be online and the wallet must cover a few minutes
 app.post('/api/live', need('user'), limit('req', 30, 36e5), wrap(async (req, res) => {
   const b = req.body || {};
   const p = await pickAstro(res, b.astrologerId, b.cat); if (!p) return;
+  const birth = readBirth(res, b.birth); if (!birth) return;
   if (!isOnline(p.a)) return bad(res, 'This astrologer is offline right now. You can book a session instead.', 409);
   if (await db.get(`SELECT id FROM requests WHERE astrologer_id=? AND mode='live' AND status='active'`, [p.a.user_id])) return bad(res, 'This astrologer is in another chat right now. Please try again in a few minutes.', 409);
   const mine = await db.get(`SELECT id FROM requests WHERE user_id=? AND mode='live' AND status IN ('pending','active')`, [req.user.id]);
@@ -359,8 +396,9 @@ app.post('/api/live', need('user'), limit('req', 30, 36e5), wrap(async (req, res
     if (bal < need_) return res.status(402).json({ error: `Add money to your wallet first: a live chat needs at least ${LIVE_MIN} minutes (₹${(need_ / 100).toLocaleString('en-IN')}).`, need: need_ - bal, lowBalance: true });
   }
   const rid = id();
-  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [rid, req.user.id, p.a.user_id, 'pending', 'Now', str(b.message, 800), '', '', now(), now(), 0, 'live', p.cat, 0, p.rate, newRoom()]);
+  await db.run('INSERT INTO requests (id,user_id,astrologer_id,status,preferred,message,phone,note,created,updated,amount,mode,cat,minutes,rate,room,birth) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [rid, req.user.id, p.a.user_id, 'pending', 'Now', str(b.message, 800), '', '', now(), now(), 0, 'live', p.cat, 0, p.rate, newRoom(), JSON.stringify(birth)]);
+  await addBirthMsg(rid, req.user.id, birth);
   res.json({ ok: true, requestId: rid });
 }));
 
@@ -387,7 +425,7 @@ app.get('/api/astro/requests', need('astrologer'), wrap(async (req, res) => {
 
 const reqInfo = r => ({ id: r.id, status: r.status, mode: r.mode || 'session', cat: r.cat || '', catName: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate,
   amount: r.amount, preferred: r.preferred, message: r.message, note: r.note, created: r.created, updated: r.updated,
-  started: r.started || null, ended: r.ended || null, usedSec: r.used_sec || 0, chat: ['confirmed', 'completed', 'active'].includes(r.status) });
+  started: r.started || null, ended: r.ended || null, usedSec: r.used_sec || 0, chat: ['confirmed', 'completed', 'active'].includes(r.status), birth: parseBirth(r.birth), medium: r.medium || 'chat' });
 // pending -> accepted (user pays) -> confirmed -> completed. Free consultations skip straight to confirmed.
 // Live chats: pending -> active (billing from the wallet) -> completed.
 const FLOW = { pending: ['accepted', 'declined'], accepted: ['declined'], confirmed: ['completed', 'declined'] };
@@ -481,6 +519,8 @@ async function chatFor(req, res) {
   if (!role) { bad(res, 'Chat not found.', 404); return null; }
   return { r, role };
 }
+// private call room; voice calls start with the camera off and audio only
+const callLink = r => 'https://meet.jit.si/' + r.room + (r.medium === 'voice' ? '#config.startAudioOnly=true&config.startWithVideoMuted=true' : '');
 const chatOpen = r => r.mode === 'live' ? r.status === 'active' : r.status === 'confirmed' && (!r.started || now() < Number(r.started) + r.max_sec * 1000);
 app.get('/api/chat/:id', need('user', 'astrologer'), wrap(async (req, res) => {
   let c = await chatFor(req, res); if (!c) return;
@@ -495,7 +535,7 @@ app.get('/api/chat/:id', need('user', 'astrologer'), wrap(async (req, res) => {
   const open = chatOpen(r), endsAt = r.started ? Number(r.started) + r.max_sec * 1000 : null;
   res.json({ id: r.id, role: c.role, status: r.status, mode: r.mode, cat: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate, started: r.started || null,
     endsAt, now: t, open, other: other ? other.name : 'Deleted account', amount: r.amount, usedSec: r.used_sec || 0, note: r.note || '',
-    callUrl: open ? 'https://meet.jit.si/' + r.room : null,
+    callUrl: open ? callLink(r) : null, birth: parseBirth(r.birth), medium: r.medium || 'chat',
     balance: c.role === 'user' && r.mode === 'live' ? await balance(req.user.id) : undefined,
     messages: msgs.map(m => ({ id: m.id, mine: m.sender_id === req.user.id, body: m.body, created: m.created })) });
 }));
@@ -667,7 +707,7 @@ app.post('/api/admin/astrologers/:id', need('admin'), wrap(async (req, res) => {
 }));
 
 app.get('/api/admin/requests', need('admin'), wrap(async (req, res) => {
-  const rows = await db.all(`SELECT r.id,r.status,r.preferred,r.created,r.updated,r.amount,r.mode,r.cat,r.minutes, uu.name AS user_name, au.name AS astro_name
+  const rows = await db.all(`SELECT r.id,r.status,r.preferred,r.created,r.updated,r.amount,r.mode,r.cat,r.minutes,r.medium, uu.name AS user_name, au.name AS astro_name
     FROM requests r LEFT JOIN users uu ON uu.id=r.user_id LEFT JOIN users au ON au.id=r.astrologer_id ORDER BY r.created DESC LIMIT 500`);
   res.json(rows);
 }));

@@ -301,3 +301,24 @@ fieldset{border:0;padding:0;margin:0 0 4px}legend{font-weight:600;margin-bottom:
 .astat{font-size:13px;color:var(--mut)}
 .chat-in textarea{min-width:0;width:auto}.chat-in button{flex:none;width:auto;padding:0 18px}
 @media(max-width:720px){.fchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px;-webkit-overflow-scrolling:touch}.fchips::-webkit-scrollbar{display:none}.fchip{flex:none;white-space:nowrap}}
+/* ---- birth details ---- */
+dialog#rq{max-height:92dvh;overflow-y:auto}
+fieldset.birth{border:1px solid var(--line);border-radius:12px;padding:12px 14px 4px;margin:0 0 12px;background:var(--bg)}
+fieldset.birth legend{padding:0 6px}
+.bd{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;background:var(--bg);padding:8px 12px;margin:8px 0;font-size:14px}
+.bd dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:4px 0 0}.bd dt{color:var(--mut)}.bd dd{margin:0;font-weight:600}
+.bd-hd{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--acc-d)}
+.chat-pin{margin:0;border-radius:0;border-left:0;border-right:0;border-top:0}
+.chat-pin summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.msg.msg-bd{border-left:4px solid var(--gold)}.msg.me.msg-bd{border-left-color:#ffd27a}
+/* ---- chat / voice / video choice ---- */
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:0;padding:0;margin:0 0 12px}
+.seg3 legend{grid-column:1/-1;margin-bottom:6px}
+.seg3 label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;margin:0;padding:8px 6px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;text-align:center}
+.seg3 input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg3 .m-t{font-weight:600;font-size:14px}.seg3 .m-p{font-size:12px;color:var(--mut)}
+.seg3 label:has(input:checked){border-color:var(--acc);background:var(--hi);box-shadow:0 0 0 1px var(--acc)}
+.seg3 label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.seg3 label:has(input:disabled){opacity:.45;cursor:not-allowed}
+.media{font-size:12px;color:var(--mut);margin:-2px 0 6px}
+.chat-bar .callbtn{background:#1f9d55;color:#fff}

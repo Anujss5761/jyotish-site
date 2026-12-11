@@ -68,24 +68,58 @@
   };
   $('aq').oninput = drawAstros;
   const loadWallet = async () => { try { wallet = await api('/api/wallet'); } catch (e) { wallet = { balance: 0, tx: [] }; } drawWallet(); return wallet; };
+  const medium = () => (document.querySelector('input[name=rqmed]:checked') || {}).value || 'chat';
+  const rateOf = (a, c, md) => md === 'chat' ? rateIn(a, c) : a[md];
+  // chat / voice / video buttons show this astrologer's price; ones they don't offer are greyed out
+  const drawMedia = () => {
+    for (const md of ['chat', 'voice', 'video']) {
+      const r = rateOf(target, $('rqcat').value, md), inp = document.querySelector(`input[name=rqmed][value=${md}]`);
+      inp.disabled = md !== 'chat' && !(r > 0); $('mp-' + md).textContent = inp.disabled ? 'Not offered' : perMin(r);
+    }
+    if (document.querySelector('input[name=rqmed]:checked').disabled) document.querySelector('input[name=rqmed][value=chat]').checked = true;
+  };
+  $('rqmed').onchange = () => reqTotal();
   const reqTotal = () => {
-    const r = rateIn(target, $('rqcat').value);
+    if (reqMode !== 'live') drawMedia();
+    const r = reqMode === 'live' ? rateIn(target, $('rqcat').value) : rateOf(target, $('rqcat').value, medium());
     $('rqtot').innerHTML = reqMode === 'live'
       ? `<b>${esc(perMin(r))}</b>, paid from your wallet only for the minutes you chat. Wallet balance: <b>${esc(rupees(wallet ? wallet.balance : 0))}</b>.`
-      : `<b>${esc(perMin(r))} × ${esc($('rqmin').value)} min = ${esc(r > 0 ? rupees(r * $('rqmin').value) : 'Free')}</b>. You pay after the astrologer accepts.`;
+      : `<b>${esc(MEDIUM[medium()])}: ${esc(perMin(r))} × ${esc($('rqmin').value)} min = ${esc(r > 0 ? rupees(r * $('rqmin').value) : 'Free')}</b>. You pay after the astrologer accepts.`;
   };
   $('rqcat').onchange = reqTotal; $('rqmin').onchange = reqTotal;
+  // ---- birth details: filled from a saved family profile, sent to the astrologer first ----
+  const profs = () => { const p = (window.KV || {})['jk-profiles']; return Array.isArray(p) ? p : []; };
+  const fillBirth = p => {
+    $('rbn').value = p ? p.n || '' : me.user.name; $('rbg').value = p && ['Male', 'Female', 'Other'].includes(p.g) ? p.g : '';
+    $('rbd').value = p ? p.d || '' : ''; $('rbt').value = p ? p.t || '' : ''; $('rbp').value = p ? p.p || '' : '';
+    $('rbu').checked = !!p && !p.t; $('rbt').disabled = $('rbu').checked;
+  };
+  const setupBirth = () => {
+    const ps = profs(), act = ((window.KV || {})['jk-active'] || '').toLowerCase();
+    $('rqprofw').hidden = !ps.length;
+    $('rqprof').innerHTML = '<option value="">Type new details</option>' + ps.map((p, i) => `<option value="${i}">${esc(p.n)}${p.d ? ' · ' + esc(p.d.split('-').reverse().join('-')) : ''}</option>`).join('');
+    if (!$('rbd').value) {   // first time: use the active profile (or the first saved one)
+      const i = Math.max(0, ps.findIndex(p => (p.n || '').toLowerCase() === act));
+      if (ps.length) { $('rqprof').value = String(i); fillBirth(ps[i]); } else fillBirth(null);
+    }
+    $('rbd').max = new Date().toLocaleDateString('en-CA');
+  };
+  $('rqprof').onchange = () => { const p = profs()[+$('rqprof').value]; fillBirth($('rqprof').value === '' ? null : p); if ($('rqprof').value === '') $('rbn').focus(); };
+  $('rbu').onchange = () => { $('rbt').disabled = $('rbu').checked; if ($('rbu').checked) $('rbt').value = ''; };
+  const birthBody = () => ({ name: $('rbn').value, gender: $('rbg').value, dob: $('rbd').value, tob: $('rbt').value, tobUnknown: $('rbu').checked, place: $('rbp').value });
   const openRequest = async e => {
     const b = e.target.closest('button[data-a], button[data-live]'); if (!b) return;
     target = astros.find(a => a.id === (b.dataset.a || b.dataset.live)); if (!target) return;
     reqMode = b.dataset.live ? 'live' : 'session';
     const keys = Object.keys(target.cats);
-    $('rqcat').innerHTML = keys.length ? keys.map(k => `<option value="${k}"${k === cat ? ' selected' : ''}>${esc(CATS[k])} · ${esc(perMin(target.cats[k]))}</option>`).join('')
-      : `<option value="">General · ${esc(perMin(target.rate))}</option>`;
+    const showP = reqMode === 'live' || !(target.voice || target.video);   // with call options, prices show on the chat / voice / video buttons
+    $('rqcat').innerHTML = keys.length ? keys.map(k => `<option value="${k}"${k === cat ? ' selected' : ''}>${esc(CATS[k])}${showP ? ' · ' + esc(perMin(target.cats[k])) : ''}</option>`).join('')
+      : `<option value="">General${showP ? ' · ' + esc(perMin(target.rate)) : ''}</option>`;
+    document.querySelector('input[name=rqmed][value=chat]').checked = true;
     $('rqsess').hidden = reqMode === 'live';
     $('rqh').textContent = (reqMode === 'live' ? 'Chat now with ' : 'Book a session with ') + target.name;
     $('rqs').textContent = reqMode === 'live' ? 'Start chat' : 'Send request';
-    $('rqmsg').textContent = ''; $('rqs').disabled = false; reqTotal(); $('rq').showModal();
+    $('rqmsg').textContent = ''; $('rqs').disabled = false; setupBirth(); reqTotal(); $('rq').showModal();
     if (reqMode === 'live') { await loadWallet(); reqTotal(); }
   };
   $('alist').onclick = openRequest; $('homeastro').onclick = openRequest;
@@ -94,11 +128,11 @@
     e.preventDefault(); $('rqs').disabled = true; $('rqmsg').textContent = '';
     try {
       if (reqMode === 'live') {
-        const r = await api('/api/live', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, message: $('rqm').value } });
+        const r = await api('/api/live', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, message: $('rqm').value, birth: birthBody() } });
         $('rq').close(); $('rqm').value = ''; openChat(r.requestId, { onClose: () => { loadReqs(); loadAstros(); } });
         return;
       }
-      await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, minutes: $('rqmin').value, preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value } });
+      await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, minutes: $('rqmin').value, medium: medium(), preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value, birth: birthBody() } });
       $('rq').close(); $('rqm').value = ''; showTab('req');
     } catch (err) {
       $('rqs').disabled = false;
@@ -123,7 +157,7 @@
       $('rlist').innerHTML = rs.length ? rs.map(r => {
         const digits = (r.astroPhone || '').replace(/\D/g, '');
         const kind = r.mode === 'live' ? `Live chat · ${perMin(r.rate)}${r.status === 'completed' ? ` · ${Math.ceil(r.usedSec / 60)} min, ${rupees(r.amount)}` : ''}`
-          : `${r.minutes ? `Session ${r.minutes} min · ` : ''}${r.amount > 0 ? rupees(r.amount) : 'Free'}`;
+          : `${r.minutes ? `${MEDIUM[r.medium] || 'Chat'} · ${r.minutes} min · ` : ''}${r.amount > 0 ? rupees(r.amount) : 'Free'}`;
         return `<article class="card req" id="req-${esc(r.id)}"><div>${badge(r.status)} <b>${esc(r.astrologer)}</b> <span class="small mut">${esc(kind)}</span>${r.catName ? ` <span class="cat">${esc(r.catName)}</span>` : ''}</div>
         <span class="small mut">Sent ${esc(fmtTime(r.created))}${r.preferred ? ', preferred time: ' + esc(r.preferred) : ''}</span>
         ${r.message ? `<p class="small">${esc(r.message)}</p>` : ''}
@@ -131,6 +165,7 @@
         ${r.astroPhone ? `<p class="small ok">Contact: <a href="tel:${esc(digits)}">${esc(r.astroPhone)}</a> or <a href="https://wa.me/${esc(digits.length === 10 ? '91' + digits : digits)}" target="_blank" rel="noopener">WhatsApp</a></p>` : ''}
         ${r.status === 'pending' ? '<p class="small mut">Waiting for the astrologer to respond.</p>' : ''}
         ${r.payable ? `<p class="small"><b>The astrologer accepted.</b> Pay ${esc(rupees(r.amount))} to confirm your consultation and see their contact details.</p>` : ''}
+        ${r.birth ? `<p class="small mut">Birth details sent for ${esc(r.birth.name)}.</p>` : ''}
         ${r.status === 'confirmed' ? '<p class="small ok">Confirmed. Open the chat to agree the time with the astrologer. You can also start a video or voice call from the chat.</p>' : ''}
         ${r.status === 'active' ? '<p class="small ok">Your live chat is running.</p>' : ''}
         ${r.chat || (r.mode === 'live' && r.status === 'pending') ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
@@ -173,6 +208,11 @@
   };
   // Razorpay window, used for consultations and wallet top-ups
   async function checkout(o, done, say, dismissed, onError) {
+    if (o.preview) {   // claude.ai preview only: no real Razorpay window
+      if (!(await askConfirm(`Preview payment of ${rupees(o.amount)}. No real money is charged in the preview.`, 'Pay (test)'))) return dismissed && dismissed();
+      try { done(await api('/api/payments/verify', { method: 'POST', body: { orderId: o.orderId, paymentId: 'pay_preview_' + Date.now(), signature: 'preview' } })); } catch (e) { say(e.message); }
+      return;
+    }
     await loadRazorpay();
     const rzp = new window.Razorpay({
       key: o.keyId, amount: o.amount, currency: o.currency, name: o.name, description: o.description, order_id: o.orderId, prefill: o.prefill,
@@ -235,6 +275,7 @@
       <p class="small">${esc(a.specialties || 'Vedic astrology')}${a.languages ? '. ' + esc(a.languages) : ''}</p>
       ${full ? `<p class="small mut">${esc(a.bio.length > 200 ? a.bio.slice(0, 200) + '…' : a.bio)}</p>` : ''}
       <div class="rates"><span class="rate">${esc(price)}</span></div>
+      ${a.voice || a.video ? `<div class="media">Chat${a.voice ? ` · Voice ${esc(perMin(a.voice))}` : ''}${a.video ? ` · Video ${esc(perMin(a.video))}` : ''}</div>` : ''}
       <div class="acts"><button type="button" class="btn-s" data-live="${esc(a.id)}"${a.online && !a.busy ? '' : ' disabled'} aria-label="Chat now with ${esc(a.name)}">Chat now</button>
       <button type="button" class="btn-s btn-outline" data-a="${esc(a.id)}" aria-label="Book a session with ${esc(a.name)}">Book session</button></div></article>`;
   }

@@ -61,7 +61,9 @@
 <h1>My public profile</h1>
 <p class="lead">Users see your rates, categories and profile. Your phone number is seen only by the admin unless you choose to share it.</p>
 <form id="pf2" class="card" novalidate>
-<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70"></label><label>Base rate (₹ per minute)<input id="arate" type="number" min="0" max="1000" step="1" inputmode="numeric"></label></div>
+<div class="row"><label>Experience (years)<input id="ax" type="number" min="0" max="70"></label><label>Chat rate (₹ per minute)<input id="arate" type="number" min="0" max="1000" step="1" inputmode="numeric"></label></div>
+<div class="row"><label>Voice call (₹ per minute)<input id="avoice" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="Not offered"></label><label>Video call (₹ per minute)<input id="avideo" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="Not offered"></label></div>
+<p class="small mut" style="margin:-6px 0 12px">Users choose chat, voice or video when they book a session. Leave voice or video empty if you don’t offer it. Live “Chat now” always uses your chat rate.</p>
 <fieldset><legend>Categories you offer</legend>
 <p class="small mut" style="margin:0 0 6px">Tick each category you take. Leave its rate empty to use your base rate, or enter a different ₹ per minute.</p>
 <div class="catgrid" id="acats"></div></fieldset>

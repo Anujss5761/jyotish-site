@@ -149,8 +149,20 @@
 </nav>
 <dialog id="rq" aria-labelledby="rqh"><form id="rqf" method="dialog">
 <h3 id="rqh">Request a consultation</h3>
+<fieldset class="birth" aria-describedby="rqbh"><legend>Birth details</legend>
+<p class="small mut" id="rqbh" style="margin:0 0 6px">Sent to the astrologer first, so they can check the chart before the consultation starts.</p>
+<label id="rqprofw">Fill from a saved profile<select id="rqprof"></select></label>
+<div class="row"><label>Name<input id="rbn" maxlength="80" autocomplete="name" required></label><label>Gender<select id="rbg"><option value="">Prefer not to say</option><option>Male</option><option>Female</option><option>Other</option></select></label></div>
+<div class="row"><label>Date of birth<input id="rbd" type="date" min="1900-01-01" required></label><label>Time of birth<input id="rbt" type="time"></label></div>
+<label class="chk"><input type="checkbox" id="rbu"> I don’t know the birth time</label>
+<label>Place of birth<input id="rbp" maxlength="120" placeholder="Town or city, e.g. Shikohabad" required></label>
+</fieldset>
 <label id="rqcatw">Category<select id="rqcat"></select></label>
-<div id="rqsess"><label>Session length<select id="rqmin"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
+<div id="rqsess"><fieldset class="seg3" id="rqmed"><legend>How do you want to talk?</legend>
+<label><input type="radio" name="rqmed" value="chat" checked><span class="m-t">Chat</span><span class="m-p" id="mp-chat"></span></label>
+<label><input type="radio" name="rqmed" value="voice"><span class="m-t">Voice call</span><span class="m-p" id="mp-voice"></span></label>
+<label><input type="radio" name="rqmed" value="video"><span class="m-t">Video call</span><span class="m-p" id="mp-video"></span></label></fieldset>
+<label>Session length<select id="rqmin"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
 <label>Preferred day and time<input id="rqt" maxlength="80" placeholder="For example: Saturday evening"></label>
 <label>Your phone or WhatsApp (optional)<input id="rqp" type="tel" maxlength="20" autocomplete="tel" placeholder="Leave empty to talk only in the app"></label></div>
 <label>What would you like to discuss?<textarea id="rqm" maxlength="800"></textarea></label>

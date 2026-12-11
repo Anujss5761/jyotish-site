@@ -85,7 +85,7 @@
     try {
       const rs = await api('/api/admin/requests');
       window.I18N && I18N.addNames(rs.flatMap(r => [r.user_name, r.astro_name]));
-      $('rbody').innerHTML = rs.map(r => `<tr><td>${esc(fmtTime(r.created))}</td><td>${esc(r.user_name || 'Deleted user')}</td><td>${esc(r.astro_name || 'Deleted astrologer')}<br><span class="small mut">${r.mode === 'live' ? 'Live chat' : r.minutes ? `Session ${r.minutes} min` : 'Session'}${r.cat && CATS[r.cat] ? ' · ' + esc(CATS[r.cat]) : ''}</span></td><td class="num">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</td><td>${esc(r.preferred || '—')}</td><td>${badge(r.status)}</td><td>${esc(fmtTime(r.updated))}</td></tr>`).join('')
+      $('rbody').innerHTML = rs.map(r => `<tr><td>${esc(fmtTime(r.created))}</td><td>${esc(r.user_name || 'Deleted user')}</td><td>${esc(r.astro_name || 'Deleted astrologer')}<br><span class="small mut">${r.mode === 'live' ? 'Live chat' : r.minutes ? `${MEDIUM[r.medium] || 'Chat'} · ${r.minutes} min` : 'Session'}${r.cat && CATS[r.cat] ? ' · ' + esc(CATS[r.cat]) : ''}</span></td><td class="num">${r.amount > 0 ? esc(rupees(r.amount)) : 'Free'}</td><td>${esc(r.preferred || '—')}</td><td>${badge(r.status)}</td><td>${esc(fmtTime(r.updated))}</td></tr>`).join('')
         || '<tr><td colspan="7" class="mut">No requests yet.</td></tr>';
     } catch (e) { err(e); }
   };

@@ -34,6 +34,7 @@
   const MONS = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December|\d+)$/;
   // "Sun" next to a date or month is the weekday, not the planet
   const slotHi = (sl, i) => (sl[i] === 'Sun' && (MONS.test(sl[i - 1] || '') || MONS.test(sl[i + 1] || ''))) ? 'रवि' : tokHi(sl[i]);
+  const VALUE_LABELS = new Set(['Name', 'Gender', 'Place of birth', 'Date of birth', 'Time of birth', 'Place', 'City', 'Phone', 'Email']);
   const strip = (x, c) => x == null ? null : x.replace(new RegExp('\\s*' + c + '$'), '');
   function tr(s) {
     const t = s.replace(/\s+/g, ' ').trim();
@@ -54,7 +55,12 @@
     let pt = t.match(/^(.*?), preferred time: (.+)$/); if (pt) { const a = tr(pt[1]); if (a) return a + ', पसंदीदा समय: ' + (tr(pt[2]) ?? pt[2]); }
     // "Label: rest"
     const m = t.match(/^([^:]{1,60}):\s+(.+)$/);
-    if (m) { const a = tr(m[1]) ?? strip(tr(m[1] + ':'), ':'), b = tr(m[2]); if (a && b) return a + ': ' + b; }
+    if (m) {
+      const a = tr(m[1]) ?? strip(tr(m[1] + ':'), ':'), b = tr(m[2]);
+      if (a && b) return a + ': ' + b;
+      // labels whose value is something a person typed (a name, a town): translate the label, keep the value
+      if (a && VALUE_LABELS.has(m[1])) return a + ': ' + m[2];
+    }
     // "thing (95%)" and "thing, 30 minutes"
     let r = t.match(/^(.+?)\s+\((\d+%?)\)$/); if (r) { const a = tr(r[1]); if (a) return a + ' (' + r[2] + ')'; }
     r = t.match(/^(.+), (\d+) minutes$/); if (r) { const a = tr(r[1]); if (a) return a + ', ' + r[2] + ' मिनट'; }

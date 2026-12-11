@@ -25,6 +25,16 @@ const rupees = paise => '₹' + (Number(paise || 0) / 100).toLocaleString('en-IN
 // Consultation categories (same list as the server) and per-minute price text
 const CATS = { career: 'Career and job', business: 'Business and money', marriage: 'Marriage and matching', love: 'Love and relationships', family: 'Family and children',
   health: 'Health', education: 'Education and exams', vastu: 'Vastu', numerology: 'Numerology', tarot: 'Tarot and palmistry' };
+// Birth details card shown to the astrologer (requests, incoming chats and the chat window)
+const birthCard = (b, title = 'Birth details') => {
+  if (!b) return '';
+  const [y, m, d] = String(b.dob).split('-').map(Number), dt = new Date(y, m - 1, d);
+  let t = 'Not known';
+  if (b.tob) { const [h, mi] = b.tob.split(':').map(Number); t = `${(h % 12) || 12}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '';
+  return `<div class="bd"><div class="bd-hd">${title}</div><dl>${row('Name', b.name)}${row('Gender', b.gender)}${row('Date of birth', dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }))}${row('Time of birth', t)}${row('Place of birth', b.place)}</dl></div>`;
+};
+const MEDIUM = { chat: 'Chat', voice: 'Voice call', video: 'Video call' };
 const perMin = paise => paise > 0 ? rupees(paise) + '/min' : 'Free';
 const METHOD = { upi: 'UPI', wallet: 'Wallet', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
 // Load Razorpay's checkout script once, only when someone pays
