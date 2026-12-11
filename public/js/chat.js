@@ -18,12 +18,14 @@
         <button type="submit" id="chats">Send</button></form>
       <p class="small err" id="chatmsg" aria-live="polite"></p></div>`;
     document.body.appendChild(dlg);
+    window.JKCall && JKCall.attach(dlg);
     $('chatx').onclick = close;
     dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
     $('chatf').onsubmit = send;
     $('chatt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e); } });
     $('chatbar').onclick = async e => {
       const b = e.target.closest('button[data-act]'); if (!b) return;
+      if (b.dataset.act === 'call') { window.JKCall && JKCall.start(); return; }
       if (b.dataset.act === 'start') { b.disabled = true; try { await api(`/api/chat/${rid}/start`, { method: 'POST', body: {} }); await load(); } catch (x) { msg(x.message); b.disabled = false; } }
       if (b.dataset.act === 'end') {
         const live = state && state.mode === 'live';
@@ -51,9 +53,16 @@
       const lbl = { completed: 'This chat has ended.', declined: 'The astrologer could not take this chat.', missed: 'No answer this time. Try again later or book a session.', cancelled: 'This chat was cancelled.' }[s.status] || '';
       h = `<span>${esc(lbl)}${s.mode === 'live' && s.status === 'completed' ? ` ${Math.ceil((s.usedSec || 0) / 60)} min, ${esc(rupees(s.amount))}.` : ''}${s.note && s.status === 'completed' ? ' (' + esc(s.note) + ')' : ''}</span>`;
     }
-    // booked voice or video session: one tap opens the private call room (text chat stays available)
-    if (!live && s.status === 'confirmed' && ['voice', 'video'].includes(s.medium) && s.callUrl) h += `<a class="btn-like btn-s callbtn" href="${esc(s.callUrl)}" target="_blank" rel="noopener">${s.medium === 'voice' ? 'Start voice call' : 'Start video call'}</a>`;
-    b.innerHTML = h; b.hidden = !h;
+    // booked voice or video session: the call happens right here in the app (text chat stays available)
+    if (s.canCall && window.JKCall && !JKCall.busy()) h += `<button type="button" class="btn-s callbtn" data-act="call">${s.medium === 'voice' ? 'Start voice call' : 'Start video call'}</button>`
+      + (s.otherHere ? `<span class="small here">${esc(s.other)} is here</span>` : `<span class="small mut">${esc(s.other)} hasn’t opened this session yet</span>`);
+    else if (s.canCall && !window.JKCall && s.callUrl) h += `<a class="btn-like btn-s callbtn" href="${esc(s.callUrl)}" target="_blank" rel="noopener">${s.medium === 'voice' ? 'Start voice call' : 'Start video call'}</a>`;
+    // redraw only what changed, so the countdown ticking every second never swaps a button out from under a tap
+    if (!b.firstElementChild || !b.firstElementChild.classList.contains('bar-t')) b.innerHTML = '<span class="bar-t"></span><span class="bar-b"></span>';
+    const cut = h.indexOf('</span>') + 7, t = cut > 6 ? h.slice(0, cut) : h, k = cut > 6 ? h.slice(cut) : '';
+    if (b.dataset.t !== t) { b.firstElementChild.innerHTML = t; b.dataset.t = t; }
+    if (b.dataset.k !== k) { b.lastElementChild.innerHTML = k; b.dataset.k = k; }
+    b.hidden = !h;
   }
 
   function draw(list) {
@@ -78,7 +87,8 @@
       $('chath').textContent = s.other;
       $('chatsub').textContent = [s.mode === 'live' ? 'Live chat' : `${MEDIUM[s.medium] || 'Chat'} session, ${s.minutes} min`, s.cat].filter(Boolean).join(' · ');
       $('chatcall').textContent = s.medium === 'voice' ? 'Voice call' : s.medium === 'video' ? 'Video call' : 'Video or voice call';
-      const call = $('chatcall'); call.hidden = !s.callUrl; if (s.callUrl) call.href = s.callUrl;
+      // chat sessions keep the outside call room link; voice/video sessions call inside the app (backup link is on the call screen)
+      const call = $('chatcall'); call.hidden = !s.callUrl || (s.canCall && !!window.JKCall); if (s.callUrl) call.href = s.callUrl;
       // birth details pinned at the top for the astrologer (open until the session starts)
       if (s.birth && !$('chatpin').dataset.done) {
         $('chatpin').dataset.done = '1';
@@ -86,7 +96,7 @@
       }
       $('chatt').disabled = $('chats').disabled = !s.open;
       $('chatt').placeholder = s.open ? 'Type a message' : 'This chat is closed';
-      draw(s.messages); bar();
+      draw(s.messages); window.JKCall && JKCall.update(s); bar();
       const done = ['completed', 'declined', 'missed', 'cancelled'].includes(s.status);
       if (done) stopPoll();
     } catch (e) { msg(e.message); }
@@ -99,6 +109,8 @@
   }
   const stopPoll = () => { clearInterval(poll); poll = null; };
   async function close() {
+    if (window.JKCall && JKCall.busy()) { if (!(await askConfirm('End the call and leave this session?', 'End call'))) return; await JKCall.hangup(); }
+    window.JKCall && JKCall.leave();
     if (state && state.mode === 'live' && state.status === 'active' && !(await askConfirm('Leave this live chat? If you don’t come back within a minute and a half, it ends automatically and you pay only for the time used.', 'Leave'))) return;
     stopPoll(); clearInterval(tick); dlg.close(); document.body.classList.remove('chat-open');
     const f = onClose; onClose = null; if (f) f();
@@ -106,7 +118,7 @@
   window.openChat = async (id, opts = {}) => {
     if (!dlg) build();
     rid = id; onClose = opts.onClose || null; state = null; seen = new Set(); last = 0; warned = false;
-    $('chatlist').innerHTML = ''; $('chatpin').innerHTML = ''; delete $('chatpin').dataset.done; $('chath').textContent = 'Loading…'; $('chatsub').textContent = ''; $('chatbar').hidden = true; msg('');
+    $('chatlist').innerHTML = ''; $('chatpin').innerHTML = ''; delete $('chatpin').dataset.done; $('chath').textContent = 'Loading…'; $('chatsub').textContent = ''; $('chatbar').hidden = true; $('chatbar').innerHTML = ''; delete $('chatbar').dataset.t; delete $('chatbar').dataset.k; msg('');
     dlg.showModal(); document.body.classList.add('chat-open');
     await load(); $('chatt').focus();
     stopPoll(); poll = setInterval(load, 2500);

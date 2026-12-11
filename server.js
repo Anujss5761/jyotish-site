@@ -509,6 +509,12 @@ async function sweep() {
     else if (Math.min(Number(r.user_seen), Number(r.astro_seen)) < t - 90000) await settleLive(r, 'Connection lost', Math.min(Number(r.user_seen), Number(r.astro_seen)));
   }
   await db.run(`UPDATE requests SET status='completed', ended=?, updated=? WHERE mode='session' AND status='confirmed' AND started IS NOT NULL AND started + max_sec*1000 + 120000 < ?`, [t, t, t]);
+  // calls: no answer within a minute, someone left without hanging up, or the session is over
+  for (const r of await db.all(`SELECT * FROM requests WHERE call_state<>''`)) {
+    if (r.status !== 'confirmed' || !chatOpen(r)) await endCall(r, '');
+    else if (r.call_state === 'ringing' && Number(r.call_at) < t - CALL_RING_MS) await endCall(r, 'missed');
+    else if (r.call_state === 'active' && Math.min(Number(r.user_seen), Number(r.astro_seen)) < t - 45000) await endCall(r, 'lost');
+  }
 }
 setInterval(() => { sweep().catch(e => console.error('sweep:', e.message)); }, 15000).unref();
 
@@ -525,8 +531,8 @@ const chatOpen = r => r.mode === 'live' ? r.status === 'active' : r.status === '
 app.get('/api/chat/:id', need('user', 'astrologer'), wrap(async (req, res) => {
   let c = await chatFor(req, res); if (!c) return;
   let r = c.r; const t = now();
+  if ((r.mode === 'live' && r.status === 'active') || (r.mode === 'session' && r.status === 'confirmed')) await db.run(`UPDATE requests SET ${c.role === 'user' ? 'user_seen' : 'astro_seen'}=? WHERE id=?`, [t, r.id]);
   if (r.mode === 'live' && r.status === 'active') {
-    await db.run(`UPDATE requests SET ${c.role === 'user' ? 'user_seen' : 'astro_seen'}=? WHERE id=?`, [t, r.id]);
     if (t >= Number(r.started) + r.max_sec * 1000) { await settleLive(r, 'Time ran out'); r = await db.get('SELECT * FROM requests WHERE id=?', [r.id]); }
   }
   const after = Number(req.query.after) || 0;
@@ -536,6 +542,7 @@ app.get('/api/chat/:id', need('user', 'astrologer'), wrap(async (req, res) => {
   res.json({ id: r.id, role: c.role, status: r.status, mode: r.mode, cat: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate, started: r.started || null,
     endsAt, now: t, open, other: other ? other.name : 'Deleted account', amount: r.amount, usedSec: r.used_sec || 0, note: r.note || '',
     callUrl: open ? callLink(r) : null, birth: parseBirth(r.birth), medium: r.medium || 'chat',
+    canCall: canCall(r), call: callInfo(r, req.user.id), otherHere: Number(c.role === 'user' ? r.astro_seen : r.user_seen) > t - 10000,
     balance: c.role === 'user' && r.mode === 'live' ? await balance(req.user.id) : undefined,
     messages: msgs.map(m => ({ id: m.id, mine: m.sender_id === req.user.id, body: m.body, created: m.created })) });
 }));
@@ -563,6 +570,84 @@ app.post('/api/chat/:id/end', need('user', 'astrologer'), wrap(async (req, res) 
   if (r.mode === 'live' && r.status === 'pending' && c.role === 'user') { await db.run(`UPDATE requests SET status='cancelled', updated=? WHERE id=? AND status='pending'`, [now(), r.id]); return res.json({ ok: true }); }
   if (r.mode === 'session' && r.status === 'confirmed' && c.role === 'astro') { await db.run(`UPDATE requests SET status='completed', ended=?, updated=? WHERE id=?`, [now(), now(), r.id]); return res.json({ ok: true }); }
   bad(res, 'This chat cannot be ended here.', 409);
+}));
+
+// ---------- in-app voice and video calls (WebRTC, phone to phone) ----------
+// The server only passes the connection details between the two phones; the audio and video go directly between them
+// (or through a TURN relay when a mobile network blocks direct connections), encrypted end to end by WebRTC.
+const CALL_RING_MS = 60000, SDP_MAX = 30000;
+const canCall = r => r.mode === 'session' && r.status === 'confirmed' && ['voice', 'video'].includes(r.medium) && chatOpen(r);
+const callInfo = (r, me) => ({ state: r.call_state || '', mine: r.call_by === me, seq: Number(r.call_seq) || 0, at: Number(r.call_at) || null,
+  ended: !r.call_state && ['declined', 'missed', 'lost', 'end', 'decline'].includes(r.call_offer) ? (r.call_offer === 'decline' ? 'declined' : r.call_offer) : '' });
+async function endCall(r, why, by) {
+  const t = now(), was = r.call_state;
+  // call_offer keeps why the last call ended (declined, missed, lost, end) so the other phone can say so
+  await db.run(`UPDATE requests SET call_state='', call_offer=?, call_answer='', call_at=?, updated=? WHERE id=? AND call_seq=?`, [why || 'end', t, t, r.id, r.call_seq]);
+  // a short note in the chat, so both can see the call happened and how long it lasted
+  if (was === 'active' && Number(r.call_at)) {
+    const sec = Math.max(0, Math.round((t - Number(r.call_at)) / 1000));
+    await db.run('INSERT INTO messages (id,request_id,sender_id,body,created) VALUES (?,?,?,?,?)',
+      [id(), r.id, by || r.call_by, `${r.medium === 'voice' ? 'Voice' : 'Video'} call ended · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, t]);
+  } else if (was === 'ringing' && why === 'missed') {
+    await db.run('INSERT INTO messages (id,request_id,sender_id,body,created) VALUES (?,?,?,?,?)', [id(), r.id, r.call_by, `Missed ${r.medium === 'voice' ? 'voice' : 'video'} call`, t]);
+  }
+}
+// STUN finds each phone's public address; TURN relays the call when a direct path is blocked (common on mobile data).
+// Set CF_TURN_KEY_ID + CF_TURN_API_TOKEN (Cloudflare, 1,000 GB/month free) or TURN_URLS + TURN_USERNAME + TURN_CREDENTIAL.
+let iceCache = null;
+async function iceServers() {
+  const list = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  const kid = process.env.CF_TURN_KEY_ID, tok = process.env.CF_TURN_API_TOKEN;
+  if (kid && tok) {
+    if (iceCache && iceCache.until > now()) return list.concat(iceCache.servers);
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(kid)}/credentials/generate-ice-servers`, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 4 * 3600 }), signal: AbortSignal.timeout(5000) });
+      const j = await r.json();
+      // port 53 addresses are slow or blocked in browsers, so they are left out
+      const servers = (j.iceServers || []).map(s => ({ ...s, urls: [].concat(s.urls).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length && s.username);
+      if (servers.length) { iceCache = { servers, until: now() + 3 * 3600 * 1000 }; return list.concat(servers); }
+      console.error('TURN: Cloudflare returned no servers', r.status);
+    } catch (e) { console.error('TURN:', e.message); }
+  }
+  if (process.env.TURN_URLS) list.push({ urls: process.env.TURN_URLS.split(',').map(x => x.trim()).filter(Boolean), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' });
+  return list;
+}
+app.get('/api/call/:id', need('user', 'astrologer'), wrap(async (req, res) => {
+  const c = await chatFor(req, res); if (!c) return;
+  const r = c.r, t = now(), me = req.user.id;
+  if (r.status === 'confirmed') await db.run(`UPDATE requests SET ${c.role === 'user' ? 'user_seen' : 'astro_seen'}=? WHERE id=?`, [t, r.id]);
+  const info = callInfo(r, me);
+  res.json({ ...info, canCall: canCall(r), medium: r.medium, now: t, endsAt: r.started ? Number(r.started) + r.max_sec * 1000 : null,
+    offer: r.call_state === 'ringing' && !info.mine ? r.call_offer : null, answer: r.call_state === 'active' && info.mine ? r.call_answer : null,
+    iceServers: req.query.ice ? await iceServers() : undefined });
+}));
+app.post('/api/call/:id', need('user', 'astrologer'), limit('call', 60, 6e4), wrap(async (req, res) => {
+  const c = await chatFor(req, res); if (!c) return;
+  const r = c.r, t = now(), me = req.user.id, act = str(req.body?.action, 10), seq = Number(r.call_seq) || 0;
+  const sdp = typeof req.body?.sdp === 'string' ? req.body.sdp : '';
+  if (act === 'ring') {
+    if (!canCall(r)) return bad(res, r.status !== 'confirmed' ? 'Calls open once the session is paid.' : 'This session has ended.', 409);
+    if (!sdp || sdp.length > SDP_MAX || !sdp.startsWith('v=0')) return bad(res, 'Could not start the call. Please try again.');
+    if (r.call_state === 'ringing' && r.call_by !== me) return res.status(409).json({ error: 'They are calling you right now.', incoming: true });
+    if (r.call_state === 'active') return bad(res, 'A call is already going on.', 409);
+    await db.run(`UPDATE requests SET call_state='ringing', call_by=?, call_offer=?, call_answer='', call_at=?, call_seq=?, updated=? WHERE id=? AND call_seq=?`, [me, sdp, t, seq + 1, t, r.id, seq]);
+    return res.json({ ok: true, seq: seq + 1 });
+  }
+  if (act === 'answer') {
+    if (r.call_state !== 'ringing' || r.call_by === me || Number(req.body?.seq) !== seq) return bad(res, 'This call has ended.', 409);
+    if (!sdp || sdp.length > SDP_MAX || !sdp.startsWith('v=0')) return bad(res, 'Could not join the call. Please try again.');
+    if (!canCall(r)) return bad(res, 'This session has ended.', 409);
+    await db.run(`UPDATE requests SET call_state='active', call_answer=?, call_at=?, user_seen=?, astro_seen=?, updated=? WHERE id=? AND call_seq=?`, [sdp, t, t, t, t, r.id, seq]);
+    // the session clock starts when the first call connects (if the astrologer has not started it already)
+    if (!r.started) await db.run('UPDATE requests SET started=?, max_sec=? WHERE id=? AND started IS NULL', [t, (r.minutes || 30) * 60, r.id]);
+    return res.json({ ok: true, seq });
+  }
+  if (act === 'end' || act === 'decline') {
+    if (r.call_state && (!req.body?.seq || Number(req.body.seq) === seq)) await endCall(r, act, me);
+    return res.json({ ok: true });
+  }
+  bad(res, 'Unknown call action.');
 }));
 
 // ---------- payments ----------
@@ -774,7 +859,7 @@ app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 const pick = (sub, name) => [path.join(__dirname, 'public', sub, name), path.join(__dirname, name)].find(f => fs.existsSync(f));
 // Every update changes VER, so browsers always load matching versions of the pages, scripts and styles
 // (an old cached script next to a new page can stop the page from loading).
-const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat'];
+const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call'];
 const ASSETS = [['css', 'style.css'], ...JS.map(j => ['js', j + '.js'])].map(([d, n]) => [`/${d}/${n}`, pick(d, n)]);
 const VER = crypto.createHash('sha1').update(ASSETS.map(([, f]) => f ? fs.readFileSync(f) : '').join('|')).digest('hex').slice(0, 10);
 const send = file => (req, res) => {

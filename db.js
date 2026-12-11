@@ -96,7 +96,7 @@ const SCHEMA = [
 
 // Postgres returns BIGINT and COUNT as strings; turn numeric-looking fields back into numbers.
 const NUMERIC = new Set(['created', 'last_login', 'updated', 'n', 'c', 'disabled', 'tv', 'experience', 'price', 'amount', 'fee', 'payout_at', 's',
-  'rate', 'voice_rate', 'video_rate', 'online', 'seen', 'share_phone', 'minutes', 'started', 'ended', 'max_sec', 'used_sec', 'user_seen', 'astro_seen', 'bal']);
+  'rate', 'voice_rate', 'video_rate', 'online', 'seen', 'share_phone', 'minutes', 'started', 'ended', 'max_sec', 'used_sec', 'user_seen', 'astro_seen', 'bal', 'call_at', 'call_seq']);
 // Columns added after the first release; each is tried once and ignored if it already exists.
 const MIGRATIONS = [`ALTER TABLE requests ADD COLUMN amount INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE astrologers ADD COLUMN payout_upi TEXT NOT NULL DEFAULT ''`,
@@ -129,7 +129,14 @@ const MIGRATIONS = [`ALTER TABLE requests ADD COLUMN amount INTEGER NOT NULL DEF
   // how a booked session happens: chat, voice call or video call, each with the astrologer's own price (0 = not offered)
   `ALTER TABLE astrologers ADD COLUMN voice_rate INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE astrologers ADD COLUMN video_rate INTEGER NOT NULL DEFAULT 0`,
-  `ALTER TABLE requests ADD COLUMN medium TEXT NOT NULL DEFAULT 'chat'`];
+  `ALTER TABLE requests ADD COLUMN medium TEXT NOT NULL DEFAULT 'chat'`,
+  // in-app voice/video call of a booked session: '' (no call), 'ringing' or 'active'; offer/answer are the WebRTC connection details
+  `ALTER TABLE requests ADD COLUMN call_state TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN call_by TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN call_offer TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN call_answer TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE requests ADD COLUMN call_at BIGINT NOT NULL DEFAULT 0`,
+  `ALTER TABLE requests ADD COLUMN call_seq INTEGER NOT NULL DEFAULT 0`];
 const migrate = async db => { for (const m of MIGRATIONS) { try { await db.run(m); } catch (e) { } } };
 const fixRow = r => {
   if (!r) return r;

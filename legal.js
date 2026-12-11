@@ -28,7 +28,7 @@ const PAGES = {
 <li><b>Booked sessions:</b> you choose a length (for example 15 minutes) and pay rate × minutes only after the astrologer accepts your request.</li>
 <li><b>Live chats:</b> you add money to your wallet first. A live chat is charged from the wallet for each started minute after the first 15 seconds, and stops automatically when your balance runs out. If the connection drops, you are charged only up to the last moment both of you were connected.</li>
 <li>You pay only after the astrologer accepts your request. Payments are processed by Razorpay; we never see or store your card, UPI or bank details.</li>
-<li>You and the astrologer talk in the private in-app chat, or in a video or voice call room opened from the chat (provided by Jitsi Meet). Phone numbers are shared only if you give yours and the astrologer chooses to share theirs.</li>
+<li>You and the astrologer talk in the private in-app chat, or, for voice and video sessions, in an in-app call. A booked session’s timer starts when the first call connects (or when the astrologer starts it). Phone numbers are shared only if you give yours and the astrologer chooses to share theirs.</li>
 ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the rest to the astrologer.</li>` : ''}
 <li>Refunds follow our <a href="/refund-policy">refund and cancellation policy</a>.</li></ul>
 <h2>Astrologers</h2>
@@ -53,7 +53,7 @@ ${c.fee ? `<li>We keep a platform fee of ${c.fee}% of each payment and pass the 
 <h2>Who can see it</h2>
 <ul><li>An astrologer sees your phone number only after you pay for a consultation they accepted.</li>
 <li>Astrologers’ payout details are visible only to the site admin.</li>
-<li>Razorpay processes payments under its own privacy policy. Video and voice calls run on Jitsi Meet under its own privacy policy; we don’t record them. Our hosting and database providers store the data for us.</li></ul>
+<li>Razorpay processes payments under its own privacy policy. In-app voice and video calls go directly between the two devices and are encrypted; when a direct connection is not possible they pass through a relay service (Cloudflare) without being stored. We don’t record calls. A backup call room on Jitsi Meet is offered if a call can’t connect; it runs under Jitsi’s own privacy policy. Our hosting and database providers store the data for us.</li></ul>
 <h2>How long we keep it</h2>
 <p>Until you delete your account from the Account page. Records of completed payments are kept as required for accounting and tax.</p>
 <h2>Cookies</h2>
