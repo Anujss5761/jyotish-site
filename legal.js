@@ -99,7 +99,7 @@ function render(kind, env, base = '/') {
   const c = cfg(env || {}), [title, body] = PAGES[kind];
   const fix = h => base === '/' ? h : h.replace(/href="\/(terms|privacy|refund-policy|contact)"/g, (m, k) => `href="${base}${k}.html"`).replace('href="/"', `href="${base}index.html"`).replace('href="/css/', `href="${base}css/`);
   return fix(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} | ${c.site}</title><link rel="stylesheet" href="/css/style.css">
+<title>${title} | ${c.site}</title><script src="/js/theme.js"></script><link rel="stylesheet" href="/css/style.css">
 <style>.legal{max-width:760px;margin:0 auto;padding:28px 20px 48px}.legal h1{margin:0 0 4px}.legal h2{font-size:18px;margin:26px 0 6px}.legal li{margin:4px 0}.legal mark{background:#fff3cd;color:#7a5200;padding:0 4px;border-radius:4px}</style></head><body>
 <header class="site-top"><div class="in"><a class="brand" href="/"><span>${c.site}</span></a></div></header>
 <main class="legal" id="main"><h1>${title}</h1><p class="small mut">Last updated ${c.updated}</p>${body(c)}</main>

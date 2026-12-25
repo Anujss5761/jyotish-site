@@ -137,3 +137,9 @@ The pages only work through the website server. Opening `index.html` directly, o
 3. In VS Code's terminal run `npm install` once, then `npm start`.
 4. Open **http://localhost:3000**. Press Ctrl+C in the terminal to stop it.
 Without `DATABASE_URL` in `.env`, your computer uses a local file database (`data.sqlite`), which is fine for trying things out. The `.env` file and database are never uploaded to GitHub.
+
+## Kundli calculation notes
+
+- **Rahu and Ketu** use the **true (osculating) lunar node** by default, worked out from the Moon's actual orbit. Users can switch to the **mean node** in the kundli form ("Rahu and Ketu"). The two can differ by up to about 1.5°, so a birth near a sign boundary can show Rahu in neighbouring signs depending on the setting. The report's Birth details table says which one was used.
+- **Birth place:** pick a State to list its cities and towns; picking one fills latitude and longitude. Places outside the list can still be typed with their own coordinates.
+- **City data:** `public/js/places.js` is the India part of the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database), used under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the credit in the file header and on the kundli form if you change it.

@@ -1,5 +1,7 @@
 // Kundli calculator (runs in the browser). Saved data goes to the account through window.KV / window.kvSave.
 (function(){
+// North Indian chart houses (polygons in a 400×400 square): house 1 = top diamond, then anticlockwise
+const NH=[[[200,0],[300,100],[200,200],[100,100]],[[0,0],[200,0],[100,100]],[[0,0],[100,100],[0,200]],[[0,200],[100,100],[200,200],[100,300]],[[0,200],[100,300],[0,400]],[[0,400],[100,300],[200,400]],[[200,400],[100,300],[200,200],[300,300]],[[400,400],[200,400],[300,300]],[[400,400],[300,300],[400,200]],[[400,200],[300,300],[200,200],[300,100]],[[400,0],[400,200],[300,100]],[[400,0],[300,100],[200,0]]];
 const C=[["Shikohabad",27.11,78.58],["Firozabad",27.15,78.4],["Agra",27.18,78.01],["Mathura",27.49,77.67],["Aligarh",27.88,78.08],["Etawah",26.78,79.02],["Bareilly",28.37,79.43],["Kanpur",26.45,80.35],["Lucknow",26.85,80.95],["Prayagraj",25.43,81.85],["Varanasi",25.32,82.97],["Gorakhpur",26.76,83.37],["Meerut",28.98,77.71],["Noida",28.57,77.32],["Delhi",28.61,77.21],["Jaipur",26.91,75.79],["Chandigarh",30.73,76.78],["Dehradun",30.32,78.03],["Patna",25.59,85.14],["Ranchi",23.34,85.31],["Kolkata",22.57,88.36],["Bhopal",23.26,77.41],["Indore",22.72,75.86],["Nagpur",21.15,79.09],["Mumbai",19.08,72.88],["Tarapur",19.85,72.72],["Vapi",20.37,72.9],["Surat",21.17,72.83],["Vadodara",22.31,73.18],["Ankleshwar",21.63,73.0],["Ahmedabad",23.02,72.57],["Pune",18.52,73.86],["Hyderabad",17.39,78.49],["Bengaluru",12.97,77.59],["Chennai",13.08,80.27]];
 const SIGNS=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
 const SL=["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
@@ -15,14 +17,35 @@ const $=id=>document.getElementById(id),norm=x=>((x%360)+360)%360;
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=ms=>new Date(ms).toLocaleDateString("en-IN",{month:"short",year:"numeric"});
 const ord=n=>n+(["th","st","nd","rd"][n%10>3||(n>10&&n<14)?0:n%10]);
-$("cl").innerHTML=C.map(c=>`<option value="${c[0]}">`).join("");
-$("p").addEventListener("input",e=>{const c=C.find(x=>x[0].toLowerCase()===e.target.value.trim().toLowerCase());if(c){$("la").value=c[1];$("lo").value=c[2];$("tz").value=5.5}});
+// birth place: pick a state to list its cities and towns; picking a listed place fills latitude and longitude
+const ST=window.JK_PLACES||[],stSel=$("st"),escA=x=>String(x).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+if(stSel)stSel.insertAdjacentHTML("beforeend",ST.map(x=>`<option value="${escA(x[0])}">${escA(x[0])}</option>`).join(""));
+const stPlaces=()=>{const x=ST.find(y=>y[0]===(stSel&&stSel.value));return x?x[1]:null};
+function fillCities(q){const list=stPlaces();let opts;
+ if(list)opts=list.map(c=>`<option value="${escA(c[0])}">`);
+ else{q=(q||"").trim().toLowerCase();const seen=new Set(C.map(c=>c[0].toLowerCase()));opts=C.map(c=>`<option value="${escA(c[0])}">`);
+  if(q.length>=2)for(const [sn,cs] of ST)for(const c of cs){if(opts.length>=60)break;const k=c[0].toLowerCase();if(k.startsWith(q)&&!seen.has(k)){seen.add(k);opts.push(`<option value="${escA(c[0])}" label="${escA(c[0]+", "+sn)}">`)}}}
+ $("cl").innerHTML=opts.join("")}
+window.jkFillCities=fillCities;fillCities("");
+if(stSel)stSel.addEventListener("change",()=>{fillCities("");const v=$("p").value.trim().toLowerCase(),l=stPlaces();if(l&&v&&!l.some(c=>c[0].toLowerCase()===v))$("p").value=""});
+$("p").addEventListener("input",e=>{const v=e.target.value.trim().toLowerCase();if(!stPlaces())fillCities(v);
+ let c=(stPlaces()||[]).find(x=>x[0].toLowerCase()===v),sn=stSel&&stSel.value;
+ if(!c&&!stPlaces()){for(const [n,cs] of ST){const f=cs.find(x=>x[0].toLowerCase()===v);if(f){c=f;sn=n;break}}if(!c){c=C.find(x=>x[0].toLowerCase()===v);sn=null}}
+ if(c){$("la").value=c[1];$("lo").value=c[2];$("tz").value=5.5;if(sn&&stSel&&!stSel.value)stSel.value=sn}});
+$("f").addEventListener("reset",()=>setTimeout(()=>fillCities(""),0));
+// Rahu and Ketu: the true (osculating) lunar node, or the mean node. The choice is remembered on this device.
+const ndSel=$("nd");try{const v=localStorage.getItem("jk-node");if(ndSel&&(v==="true"||v==="mean"))ndSel.value=v}catch(e){}
+if(ndSel)ndSel.addEventListener("change",()=>{try{localStorage.setItem("jk-node",ndSel.value)}catch(e){}});
+const eclJ=v=>({x:v.x,y:v.y*Math.cos(23.4392911*Math.PI/180)+v.z*Math.sin(23.4392911*Math.PI/180),z:-v.y*Math.sin(23.4392911*Math.PI/180)+v.z*Math.cos(23.4392911*Math.PI/180)});
+function trueNode(t){const dt=1/1440,r=eclJ(Astronomy.GeoMoon(t)),a=eclJ(Astronomy.GeoMoon(t.AddDays(-dt))),b=eclJ(Astronomy.GeoMoon(t.AddDays(dt)));
+ const v={x:(b.x-a.x)/(2*dt),y:(b.y-a.y)/(2*dt),z:(b.z-a.z)/(2*dt)},hx=r.y*v.z-r.z*v.y,hy=r.z*v.x-r.x*v.z;
+ return norm(Math.atan2(hx,-hy)*180/Math.PI-23.853)}
 
 function calc(dt,lat,lon,tz){
  const u=new Date(dt-tz*36e5),t=Astronomy.MakeTime(u);
  const T=(u/864e5+2440587.5-2451545)/36525,ay=23.853+1.39697*T,e0=23.4392911*Math.PI/180,L={};
  for(const n of P){const v=Astronomy.GeoVector(Astronomy.Body[n],t,true);L[n]=norm(Math.atan2(v.y*Math.cos(e0)+v.z*Math.sin(e0),v.x)*180/Math.PI-23.853)}
- L.Rahu=norm(125.04452-1934.136261*T-ay);L.Ketu=norm(L.Rahu+180);
+ L.Rahu=ndSel&&ndSel.value==="mean"?norm(125.04452-1934.136261*T-ay):trueNode(t);L.Ketu=norm(L.Rahu+180);
  const r=norm(Astronomy.SiderealTime(t)*15+lon)*Math.PI/180,ob=(23.4393-.013*T)*Math.PI/180,f=lat*Math.PI/180;
  const asc=norm(Math.atan2(Math.cos(r),-(Math.sin(r)*Math.cos(ob)+Math.tan(f)*Math.sin(ob)))*180/Math.PI-ay);
  return {L,asc,u};
@@ -57,6 +80,18 @@ function report(nm,gd,r){
  // South Indian chart
  const g=[[11,0,0],[0,0,1],[1,0,2],[2,0,3],[3,1,3],[4,2,3],[5,3,3],[6,3,2],[7,3,1],[8,3,0],[9,2,0],[10,1,0]];
  const cells=g.map(([s,rw,cl])=>`<div class="${s===lg?"lg":""}" style="grid-area:${rw+1}/${cl+1}"><i>${SIGNS[s].slice(0,3)}</i>${s===lg?" <b>Asc</b>":""}<br>${[...P,"Rahu","Ketu"].filter(n=>pos[n].s===s).map(n=>AB[n]).join(" ")}</div>`).join("");
+ // North Indian chart: fixed houses in a diamond (house 1 = top diamond, then anticlockwise); numbers show the sign in each house
+ const nhouse=NH.map((pts,h)=>{const sg=(lg+h)%12,pl=[...P,"Rahu","Ketu"].filter(n=>pos[n].s===sg).map(n=>AB[n]);return {sg,pl,pts}});
+ const nsvg=(()=>{let o='';nhouse.forEach(({sg,pl,pts},h)=>{const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+   const inner=pts.reduce((b,p)=>Math.hypot(p[0]-200,p[1]-200)<Math.hypot(b[0]-200,b[1]-200)?p:b),dia=pts.length===4;
+   const nx=cx+(inner[0]-cx)*(dia?.62:.6),ny=cy+(inner[1]-cy)*(dia?.62:.6)+4;
+   const side=!dia&&(h===2||h===4||h===8||h===10),items=(h===0?["Asc"]:[]).concat(pl),per=dia?3:side?1:2,lines=[];for(let i=0;i<items.length;i+=per)lines.push(items.slice(i,i+per));
+   const f=dia?-.12:side?.16:-.18,px=cx+(inner[0]-cx)*f,py=cy+(inner[1]-cy)*f-(lines.length-1)*8.5+5;
+   o+=`<polygon class="${h===0?"h1":""}" points="${pts.map(p=>p.join(",")).join(" ")}"/><text class="nc-n" x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle">${sg+1}</text>`;
+   lines.forEach((ln,i)=>{o+=`<text class="nc-p" x="${px.toFixed(1)}" y="${(py+i*17).toFixed(1)}" text-anchor="middle">${ln.map(w=>w==="Asc"?`<tspan class="nc-a">Asc</tspan>`:w).join(" ")}</text>`})});
+  return `<svg viewBox="-2 -2 404 404" role="img" aria-label="North Indian chart">${o}<path class="nc-l" d="M0 0L400 400M400 0L0 400M200 0L400 200L200 400L0 200Z"/><rect class="nc-l" x="0" y="0" width="400" height="400" rx="6"/></svg>`})();
+ const ndata=esc(JSON.stringify(nhouse.map(x=>[x.sg+1,x.pl.join(" ")])));
+ const cstyle=(()=>{try{return localStorage.getItem("jk-chart")==="north"?"north":"south"}catch(e){return "south"}})();
  const rows=[`<tr><td>Ascendant</td><td>${SIGNS[lg]}</td><td>${(asc%30).toFixed(1)}°</td><td>1</td><td>—</td><td>—</td></tr>`,...[...P,"Rahu","Ketu"].map(n=>`<tr><td>${n}</td><td>${SIGNS[pos[n].s]}</td><td>${pos[n].d.toFixed(1)}°</td><td>${pos[n].h}</td><td>${NAK[pos[n].nk]}</td><td>${pos[n].dg}</td></tr>`)].join("");
  const rem=weak.map(n=>{const x=REM[n];return `<li><b>${n}</b>: mantra “${x[0]}”, focus on ${x[1]}, donate ${x[2]}, wear ${x[3]}, favour ${x[4]}.</li>`}).join("");
  const tb=(h,rs)=>`<div class="card sc"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rs.map(a=>`<tr>${a.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
@@ -64,7 +99,7 @@ function report(nm,gd,r){
  const vd=n=>{const s=sc(n);return s>=3?"Strong":s>=1?"Good":s===0?"Average":"Weak"};
  const TH=["Self and body","Wealth, family, speech","Courage, siblings, effort","Home, mother, peace of mind","Education, children, creativity","Work, health, debts","Marriage, partnerships","Transformation, research, longevity","Fortune, father, higher learning","Career and status","Gains and networks","Expenses, foreign lands, sleep"];
  const nxw=set=>ANT.filter(a=>a.e>now&&set.includes(a.l)).slice(0,2).map(a=>`${a.l}: ${fmt(Math.max(a.s,now))} to ${fmt(a.e)}`).join("<br>")||"None found";
- const bt=tb(["Detail","Value"],[["Name",esc(nm)],["Gender",gd],["Born",`${$("d").value} at ${$("t").value}`],["Place",`${esc($("p").value)} (lat ${$("la").value}, lon ${$("lo").value}, UTC ${$("tz").value})`],["Ayanamsa (Lahiri)",(23.853+1.39697*((r.u/864e5+2440587.5-2451545)/36525)).toFixed(3)+"°"],["Rising sign",`${SIGNS[lg]} ${(asc%30).toFixed(1)}°, ruler ${lord(1)}`],["Moon sign and nakshatra",`${SIGNS[pos.Moon.s]}, ${NAK[mn]} pada ${pada}, ruler ${DL[mn%9]}`],["Sun sign (sidereal)",SIGNS[pos.Sun.s]],["Current period",`${cm.l} major, ${ca.l} sub-period until ${fmt(ca.e)}`]]);
+ const bt=tb(["Detail","Value"],[["Name",esc(nm)],["Gender",gd],["Born",`${$("d").value} at ${$("t").value}`],["Place",`${esc($("p").value)}${$("st")&&$("st").value?", "+esc($("st").value):""} (lat ${$("la").value}, lon ${$("lo").value}, UTC ${$("tz").value})`],["Rahu and Ketu",$("nd")&&$("nd").value==="mean"?"Mean node":"True node"],["Ayanamsa (Lahiri)",(23.853+1.39697*((r.u/864e5+2440587.5-2451545)/36525)).toFixed(3)+"°"],["Rising sign",`${SIGNS[lg]} ${(asc%30).toFixed(1)}°, ruler ${lord(1)}`],["Moon sign and nakshatra",`${SIGNS[pos.Moon.s]}, ${NAK[mn]} pada ${pada}, ruler ${DL[mn%9]}`],["Sun sign (sidereal)",SIGNS[pos.Sun.s]],["Current period",`${cm.l} major, ${ca.l} sub-period until ${fmt(ca.e)}`]]);
  const th=tb(["House","Sign","Lord","Lord placed in","Planets here","Themes"],Array.from({length:12},(_,i)=>{const h=i+1,l=lord(h);return [h,sg(h),l,`${SIGNS[pos[l].s]}, house ${pos[l].h}`,hs[h].join(", ")||"—",TH[i]]}));
  const ts=tb(["Planet","Sign","House","Dignity","Rules houses","Score","Verdict"],[...P].sort((a,b)=>sc(b)-sc(a)).map(n=>[n,SIGNS[pos[n].s],pos[n].h,pos[n].dg,rl(n).join(", ")||"—",sc(n),vd(n)]));
  const AREA=[["Career",10,[lord(10),lord(11),lord(6),lord(2)]],["Money",2,[lord(2),lord(11),lord(9)]],["Marriage",7,[lord(7),...kar]],["Education",5,[lord(5)]],["Foreign",12,[lord(12),lord(9),"Rahu"]]];
@@ -160,7 +195,9 @@ function report(nm,gd,r){
  const F=FD[dl];TODOI.push(["Food","Morning water from a copper or steel vessel","Sun, Mercury"],["Food",`Breakfast: ${F.b}`,`${dl} day`],["Food",`Lunch: ${F.l}`,`${dl} day`],["Food",`Dinner: ${F.d}`,`${dl} day`],["Food",`Snack: ${F.s}`,`${dl} day`],["Food",`Add your top priority food: ${fp[0].o.toLowerCase()}`,`${fp[0].p}% priority, no. ${NUM[fp[0].n]}`],["Food",`Avoid today: ${F.a}`,dl]);
  const tr=tb(["Priority","Planet","Mantra","Day","Donate","Colour","Food"],[...P].sort((a,b)=>sc(a)-sc(b)).map((n,i)=>[i<2?"High":"Routine",n,REM[n][0],REM[n][1],REM[n][2],REM[n][3],REM[n][4]]));
  return `<div class="card" id="todo"></div><h2>Today’s prediction</h2>${tsk}${tdp}<p class="mut small">Calculated when you tapped Calculate, from your device clock. Percentages combine today’s Moon position, how today’s star matches your birth star, the ruler of the weekday, your running dasha and the Jupiter and Saturn transits. They describe the tone of the day, not specific events.</p><h2>This month’s trend: ${mname} ${yr}</h2>${tmb}${tmc}${tmo}${twk}${gm}<h3 style="margin-top:1.2em">Every day this month: good and hard chances</h3><p class="mut small">Tap a day to see its remedy and how to balance it. Good is the day’s overall score; Hard is the rest out of 100. Days of 58% or more count as good and below 45% as hard.</p>${tdd}<p class="mut small">Each day of the month is scored with the same method as today’s prediction, then averaged. Trend compares the first half of the month with the second. These describe the tone of the days, not specific events.</p><h2>Birth details</h2>${bt}<h2>Chart for ${esc(nm)}</h2>
- <div class="chart">${cells}<div class="c"><b>${SIGNS[lg]} rising</b><span class="mut small">Moon in ${SIGNS[pos.Moon.s]}</span></div></div>
+ <div class="cs-sw seg" role="group" aria-label="Chart style"><button type="button" data-cs="south" aria-pressed="${cstyle==="south"}">South Indian</button><button type="button" data-cs="north" aria-pressed="${cstyle==="north"}">North Indian</button></div>
+ <div class="chart"${cstyle==="north"?" hidden":""}>${cells}<div class="c"><b>${SIGNS[lg]} rising</b><span class="mut small">Moon in ${SIGNS[pos.Moon.s]}</span></div></div>
+ <div class="nchart"${cstyle==="south"?" hidden":""} data-nc="${ndata}">${nsvg}<p class="nc-cap"><b>${SIGNS[lg]} rising</b><span class="mut small">Moon in ${SIGNS[pos.Moon.s]}</span></p><p class="mut small nc-note">Houses are fixed: house 1 (the ascendant) is the top diamond and the rest follow anticlockwise. Numbers show the sign in each house: 1 Aries, 2 Taurus … 12 Pisces.</p></div>
  <div class="card sc"><table><tr><th>Point</th><th>Sign</th><th>Degree</th><th>House</th><th>Nakshatra</th><th>Dignity</th></tr>${rows}</table></div>
  <h2>Houses</h2>${th}<h2>Planet strength</h2>${ts}<h2>Life areas at a glance</h2>${tl}<h2>Career fields</h2>${tc}<h2>Dasha timeline</h2>${td}<h2>Sub-periods in your current major period</h2>${tsub}<h2>Year-by-year outlook: career, finance, education, relationship</h2>${ty}${tby}${gs}<p class="mut small">Scores run from 1 (very hard) to 10 (very good). They come from a simple rule-based model: your running dasha lords, how they relate to each area’s key houses and their own strength, plus Jupiter and Saturn transits from your Moon and rising sign. Read them as tendencies, not predictions, and treat years far ahead as broad trends rather than precise guidance.</p><h2>Best and hardest days of the week</h2>${tdw}<h2>Your numbers</h2>${tnm}<p class="mut small">Day strength is the strength score of the planet that rules that day, taken from your chart. Numbers follow the traditional numerology map: 1 Sun, 2 Moon, 3 Jupiter, 4 Rahu, 5 Mercury, 6 Venus, 7 Ketu, 8 Saturn, 9 Mars. Both are optional traditional frameworks, and the remedy counts are 108 for the two weakest days, 21 for the two strongest and 11 for the rest.</p><h2>Modern lifestyle picks</h2>${tls}<p class="mut small">Match percentages compare options with each other using your planet strengths, rising-sign and Moon-sign rulers, birth and destiny numbers and running dasha. The number in Why is the numerology number of the planet behind the match. These are playful, tradition-based ideas, not scientific advice, so keep what you genuinely enjoy.</p><h2>Music for you</h2>${ft(mu)}<h2>Hobbies for you</h2>${ft(hb)}<h2>Clothing style for you</h2>${ft(cl)}<h2>Apps and social media for you</h2>${ft(ap,["Suggested daily time",x=>x.p>=80?"30-45 min":x.p>=60?"15-30 min":"10-15 min"])}<h2>Food for you</h2>${tfp}<p class="mut small">Priority is higher for foods linked to your weaker planets and to your birth and destiny number planets. These are traditional food ideas for a balanced Indian diet, not medical or diet advice, so adjust them for allergies, health conditions and your doctor’s advice.</p><h2>Weekly food plan</h2>${tfw}<h2>Daily remedies for your strongest and weakest planets</h2>${tdy}<p class="mut small">Weakest planets get the full 108 repetitions; strongest planets just need a light daily 21 to stay supported. These are optional traditional practices.</p><h2>Weekly remedies by priority</h2>${tr}<h2>Your questions, answered</h2>
  ${card("Who am I astrologically?",`<p>Your rising sign is <b>${SIGNS[lg]}</b>, ruled by ${lord(1)}. Your Moon is in <b>${SIGNS[pos.Moon.s]}</b> in the nakshatra <b>${NAK[mn]}</b> (pada ${pada}), and your Sun is in <b>${SIGNS[pos.Sun.s]}</b>. In Vedic astrology the rising sign describes how you meet the world, the Moon how you feel and react, and the Sun your core drive.</p><p class="mut small">The Sun sign here is sidereal, so it is usually about 24 degrees behind the Western sign.</p>`)}
@@ -205,6 +242,17 @@ function makePdf(){
    doc.setFont("helvetica",ce?"bold":"normal");doc.setFontSize(ce?10:8);doc.setTextColor(...(ce?IND:INK));
    let ty=ce?yy+w/2-3:yy+4;for(const ln of clean(c.innerText).split("\n"))for(const l of doc.splitTextToSize(ln,w-3)){ce?doc.text(l,x+w/2,ty,{align:"center"}):doc.text(l,x+1.5,ty);ty+=ce?5:3.8}}
   y+=4*S+6};
+ const nchart=el=>{const S=108,x0=(W-S)/2,k=S/400,data=JSON.parse(el.dataset.nc);ensure(S+8);const X=v=>x0+v*k,Y=v=>y+v*k;
+  doc.setFillColor(...WH);doc.setDrawColor(...LINE);doc.setLineWidth(.4);doc.rect(x0,y,S,S,"FD");
+  doc.setFillColor(...HI);doc.triangle(X(200),Y(0),X(300),Y(100),X(200),Y(200),"F");doc.triangle(X(200),Y(0),X(100),Y(100),X(200),Y(200),"F");
+  doc.setDrawColor(...INK);doc.setLineWidth(.35);doc.rect(x0,y,S,S);doc.line(X(0),Y(0),X(400),Y(400));doc.line(X(400),Y(0),X(0),Y(400));
+  doc.line(X(200),Y(0),X(400),Y(200));doc.line(X(400),Y(200),X(200),Y(400));doc.line(X(200),Y(400),X(0),Y(200));doc.line(X(0),Y(200),X(200),Y(0));
+  NH.forEach((pts,h)=>{const cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length,inner=pts.reduce((b,p)=>Math.hypot(p[0]-200,p[1]-200)<Math.hypot(b[0]-200,b[1]-200)?p:b),dia=pts.length===4;
+   doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(...MUT);doc.text(String(data[h][0]),X(cx+(inner[0]-cx)*(dia?.62:.6)),Y(cy+(inner[1]-cy)*(dia?.62:.6)+4),{align:"center"});
+   const side=!dia&&(h===2||h===4||h===8||h===10),f=dia?-.12:side?.16:-.18,items=(h===0?["Asc"]:[]).concat(data[h][1]?data[h][1].split(" "):[]),per=dia?3:side?1:2,ls=[];for(let i=0;i<items.length;i+=per)ls.push(items.slice(i,i+per).join(" "));
+   doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...INK);
+   ls.forEach((l,i)=>doc.text(l,X(cx+(inner[0]-cx)*f),Y(cy+(inner[1]-cy)*f-(ls.length-1)*8.5+5+i*17),{align:"center"}))});
+  y+=S+8};
  const ygraph=()=>{const d=YSD,h=62,x0=M+9,w=CW-14;ensure(h+24);const top=y+3,Yp=v=>top+h-(v-1)/9*h,X=i=>x0+i*w/(d.length-1),CL={Career:IND,Finance:GOLD,Education:[31,158,143],Relationship:[214,69,122]};
   doc.setFillColor(...WH);doc.setDrawColor(...LINE);doc.setLineWidth(.3);doc.rect(M,y,CW,h+17,"FD");doc.setFontSize(7);doc.setFont("helvetica","normal");doc.setTextColor(...MUT);
   for(const v of [1,3,5,7,10]){doc.setDrawColor(...LINE);doc.line(x0,Yp(v),x0+w,Yp(v));doc.text(String(v),x0-2,Yp(v)+1.2,{align:"right"})}
@@ -225,7 +273,9 @@ function makePdf(){
   y+=4};
  for(const el of $("out").children){
   if(el.tagName==="H2"){ensure(16);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(...IND);doc.text(clean(el.textContent),M,y+5);doc.setDrawColor(...GOLD);doc.setLineWidth(.5);doc.line(M,y+7,M+CW,y+7);y+=12}
-  else if(el.classList.contains("chart"))chart(el);
+  else if(el.classList.contains("chart")){if(!el.hidden)chart(el)}
+  else if(el.classList.contains("nchart")){if(!el.hidden)nchart(el)}
+  else if(el.classList.contains("cs-sw")){}
   else if(el.classList.contains("gr"))ygraph();
   else if(el.classList.contains("gm"))mgraph();
   else if(el.classList.contains("sc")){const rs=[...el.querySelector("table").rows].map(r=>[...r.cells].map(c=>clean(c.innerText)));
@@ -273,7 +323,7 @@ function todoInit2(){
  box.addEventListener("click",e=>{const r=e.target.dataset&&e.target.dataset.rm;if(r){S.custom=S.custom.filter(c=>c.id!==r);Object.values(S.days).forEach(d=>delete d.done[r]);draw();return}if(e.target.id==="rs"){day.done={};draw()}});
  draw();
 }
-const PF="jk-profiles",PI=["n","g","d","t","p","la","lo","tz"],pfAll=()=>lsG(PF)||[],pfMsg=t=>{$("pm").textContent=t},pfFill=o=>PI.forEach(i=>{if(o[i]!==undefined)$(i).value=o[i]});
+const PF="jk-profiles",PI=["n","g","d","t","st","p","la","lo","tz","nd"],pfAll=()=>lsG(PF)||[],pfMsg=t=>{$("pm").textContent=t},pfFill=o=>{PI.forEach(i=>{if(o[i]!==undefined&&$(i))$(i).value=o[i]});if(window.jkFillCities)jkFillCities("")};
 const pfList=sel=>{const a=pfAll();$("pf").innerHTML=a.length?'<option value="">Choose a profile</option>'+a.map((x,i)=>`<option value="${i}">${esc(x.n)} (${esc(x.d)})</option>`).join(""):'<option value="">None saved yet</option>';if(sel!==undefined)$("pf").value=sel};
 $("sp").onclick=()=>{const o=Object.fromEntries(PI.map(i=>[i,$(i).value]));if(!o.n.trim()||!o.d||!o.t||!o.p.trim()||o.la===""||o.lo===""){pfMsg("Fill in name, date, time and place first.");return}const a=pfAll(),i=a.findIndex(x=>x.n.trim().toLowerCase()===o.n.trim().toLowerCase()),k=i>=0?i:a.length;a[k]=o;lsS(PF,a);lsS("jk-active",o.n.trim().toLowerCase());pfList(String(k));pfMsg("Profile saved to your account.")};
 $("pf").onchange=()=>{const x=pfAll()[$("pf").value];if(x){pfFill(x);lsS("jk-active",x.n.trim().toLowerCase());$("f").requestSubmit();pfMsg("Loaded "+x.n+".")}};
@@ -294,4 +344,9 @@ $("out").addEventListener("click",async e=>{
   await DLN.save({filename:nm+"-kundli.pdf",data:(window.I18N?window.I18N.englishSync(makePdf):makePdf())});
  }catch(x){if(x&&x.code==="declined")return;m.textContent=x&&x.code==="host_unavailable"?"This app can’t save files. Open the page in a browser to download the PDF.":(x&&x.message)||"The PDF could not be saved."}
 });
+// South / North Indian chart switch (remembered on this device)
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cs]");if(!b)return;const v=b.dataset.cs,box=b.closest("#out")||document;
+ try{localStorage.setItem("jk-chart",v)}catch(x){}
+ box.querySelectorAll("[data-cs]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cs===v)));
+ const sc=box.querySelector(".chart"),nc=box.querySelector(".nchart");if(sc)sc.hidden=v!=="south";if(nc)nc.hidden=v!=="north";});
 })();

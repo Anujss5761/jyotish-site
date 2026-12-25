@@ -17,9 +17,10 @@
         ['Requests', Object.values(s.requests).reduce((a, b) => a + b, 0)], ['Payments collected', rupees(s.payments.collected)]
       ].map(([l, n]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
       const mx = Math.max(1, ...s.daily.map(d => d.n));
-      $('bars').innerHTML = s.daily.map(d => `<div style="height:${Math.max(2, d.n / mx * 100)}%" title="${esc(d.day)}: ${d.n} sign-up${d.n === 1 ? '' : 's'}"></div>`).join('');
+      $('bars').className = 'pc-wrap';
+      $('bars').innerHTML = pillChart(s.daily.map((d, i) => ({ v: d.n, x: i % 7 === 0 || i === s.daily.length - 1 ? d.day.slice(5) : '', tip: `${d.day}: ${d.n} sign-up${d.n === 1 ? '' : 's'}` })), { max: mx, ticks: [mx, Math.round(mx / 2), 0] });
       $('bars').setAttribute('aria-label', 'Daily sign-ups: ' + s.daily.map(d => d.day + ' ' + d.n).join(', '));
-      $('b0').textContent = s.daily[0].day; $('b1').textContent = s.daily[s.daily.length - 1].day;
+      $('b0').textContent = ''; $('b1').textContent = '';
       $('astat').innerHTML = list(s.astrologers); $('rstat').innerHTML = list(s.requests);
       const pb = $('pendbadge'), pend = s.astrologers.pending || 0; if (pb) { pb.hidden = !pend; pb.textContent = pend || ''; pb.setAttribute('aria-label', pend + ' pending'); }
       $('warn').innerHTML = (!s.storage.persistent ? '<div class="notice"><b>Data is on temporary storage.</b> This host wipes the SQLite file when the server restarts, so sign-ups will be lost. Add a free Postgres DATABASE_URL (see the README).</div>' : '')
@@ -62,7 +63,7 @@
       const rs = await api('/api/admin/astrologers');
       window.I18N && I18N.addNames(rs.map(r => r.name));
       $('alist').innerHTML = rs.length ? '<div class="grid">' + rs.map(a => `<article class="card ac">
-        <div class="hd"><div class="av">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3><span class="small mut">${esc(a.email)}</span></div></div>
+        <div class="hd"><div class="av" translate="no">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3><span class="small mut">${esc(a.email)}</span></div></div>
         <div>${badge(a.status)}${a.disabled ? ' ' + badge('disabled') : ''}</div>
         <p class="small"><b>${esc(a.experience)} yrs</b>, ₹${esc(a.price)}${a.city ? ', ' + esc(a.city) : ''}</p>
         <p class="small"><b>Phone:</b> ${esc(a.phone)}</p>

@@ -859,7 +859,7 @@ app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 const pick = (sub, name) => [path.join(__dirname, 'public', sub, name), path.join(__dirname, name)].find(f => fs.existsSync(f));
 // Every update changes VER, so browsers always load matching versions of the pages, scripts and styles
 // (an old cached script next to a new page can stop the page from loading).
-const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call'];
+const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call', 'theme', 'places'];
 const ASSETS = [['css', 'style.css'], ...JS.map(j => ['js', j + '.js'])].map(([d, n]) => [`/${d}/${n}`, pick(d, n)]);
 const VER = crypto.createHash('sha1').update(ASSETS.map(([, f]) => f ? fs.readFileSync(f) : '').join('|')).digest('hex').slice(0, 10);
 const send = file => (req, res) => {
@@ -876,6 +876,9 @@ for (const pg of PAGES) {
 for (const [url, file] of ASSETS) app.get(url, send(file));
 const LIBS = { 'astronomy.browser.min.js': 'astronomy-engine/astronomy.browser.min.js', 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js': 'jspdf-autotable/dist/jspdf.plugin.autotable.min.js' };
 for (const w of [400, 500, 600, 700]) { const n = `inter-latin-${w}-normal.woff2`; app.get('/fonts/' + n, send([path.join(__dirname, 'public', 'fonts', n), path.join(__dirname, 'node_modules', '@fontsource', 'inter', 'files', n)].find(x => fs.existsSync(x)))); }
+// design fonts: Plus Jakarta Sans (Latin) and Mukta (Hindi / Devanagari)
+for (const [pkg, files] of [['plus-jakarta-sans', [400, 500, 600, 700, 800].map(w => `plus-jakarta-sans-latin-${w}-normal.woff2`)], ['mukta', [400, 500, 600, 700, 800].map(w => `mukta-devanagari-${w}-normal.woff2`)]])
+  for (const n of files) app.get('/fonts/' + n, send([path.join(__dirname, 'public', 'fonts', n), path.join(__dirname, 'node_modules', '@fontsource', pkg, 'files', n)].find(x => fs.existsSync(x))));
 for (const [n, f] of Object.entries(LIBS)) app.get('/lib/' + n, send([path.join(__dirname, 'public', 'lib', n), path.join(__dirname, 'node_modules', f)].find(x => fs.existsSync(x))));
 // ---------- installable app (Android app via PWABuilder / Trusted Web Activity) ----------
 app.get('/manifest.webmanifest', (req, res) => res.set('Cache-Control', PROD ? 'public, max-age=3600' : 'no-store').type('application/manifest+json').sendFile(pick('', 'manifest.webmanifest')));

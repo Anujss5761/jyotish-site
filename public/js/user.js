@@ -91,7 +91,7 @@
   const profs = () => { const p = (window.KV || {})['jk-profiles']; return Array.isArray(p) ? p : []; };
   const fillBirth = p => {
     $('rbn').value = p ? p.n || '' : me.user.name; $('rbg').value = p && ['Male', 'Female', 'Other'].includes(p.g) ? p.g : '';
-    $('rbd').value = p ? p.d || '' : ''; $('rbt').value = p ? p.t || '' : ''; $('rbp').value = p ? p.p || '' : '';
+    $('rbd').value = p ? p.d || '' : ''; $('rbt').value = p ? p.t || '' : ''; $('rbp').value = p ? (p.p || '') + (p.p && p.st && !String(p.p).includes(p.st) ? ', ' + p.st : '') : '';
     $('rbu').checked = !!p && !p.t; $('rbt').disabled = $('rbu').checked;
   };
   const setupBirth = () => {
@@ -153,6 +153,7 @@
       window.I18N && I18N.addNames(rs.map(r => r.astrologer));
       const due = rs.filter(r => r.payable).length, nb = $('reqbadge');
       if (nb) { nb.hidden = !due; nb.textContent = due || ''; nb.setAttribute('aria-label', due + ' payment due'); }
+      const bb = $('bellbadge'); if (bb) bb.hidden = !due;
       drawConsult();
       $('rlist').innerHTML = rs.length ? rs.map(r => {
         const digits = (r.astroPhone || '').replace(/\D/g, '');
@@ -233,7 +234,7 @@
   // ---- wallet ----
   const WKIND = { topup: 'Money added', chat: 'Live chat', refund: 'Refund', adjust: 'Adjustment' };
   function drawWallet() {
-    if (!wallet) return;
+    if (!wallet) return; drawStats();
     $('wbal').textContent = rupees(wallet.balance);
     $('wtx').innerHTML = wallet.tx.map(t => `<tr><td>${esc(fmtTime(t.created))}</td><td>${esc(WKIND[t.kind] || t.kind)}${t.note ? `<br><span class="small mut">${esc(t.note)}</span>` : ''}</td>
       <td class="num ${t.amount > 0 ? 'ok' : ''}"><b>${t.amount > 0 ? '+' : '−'}${esc(rupees(Math.abs(t.amount)))}</b></td></tr>`).join('') || '<tr><td colspan="3" class="mut">No wallet activity yet.</td></tr>';
@@ -269,20 +270,48 @@
   function astroCard(a, full) {
     const st = a.busy ? ['busy', 'In a chat now'] : a.online ? ['on', 'Online now'] : ['', 'Offline'], keys = Object.keys(a.cats);
     const price = cat && a.cats[cat] ? perMin(a.cats[cat]) : (keys.length > 1 && new Set(Object.values(a.cats)).size > 1 ? 'from ' : '') + perMin(fromRate(a));
-    return `<article class="card ac"><div class="hd"><div class="av" aria-hidden="true">${esc(initials(a.name))}</div><div><h3>${esc(a.name)}</h3>
-      <span class="small mut">${esc(a.experience)} year${a.experience == 1 ? '' : 's'}${a.city ? ', ' + esc(a.city) : ''}</span><div class="astat"><span class="dot ${st[0]}" aria-hidden="true"></span>${st[1]}</div></div></div>
+    const [pf, pv] = price.startsWith('from ') ? ['from', price.slice(5)] : ['', price];
+    return `<article class="card ac"><div class="ac-top"><div class="av lg" translate="no" aria-hidden="true">${esc(initials(a.name))}<span class="av-st ${st[0]}"></span></div>
+      <div class="ac-who"><h3>${esc(a.name)}</h3><span class="small mut">${esc(a.experience)} year${a.experience == 1 ? '' : 's'}${a.city ? ' · ' + esc(a.city) : ''}</span>
+      <div class="astat ${st[0]}"><span class="dot ${st[0]}" aria-hidden="true"></span>${st[1]}</div></div>
+</div>
       ${keys.length ? `<div class="cats">${keys.slice(0, full ? 10 : 3).map(k => `<span class="cat">${esc(CATS[k])}</span>`).join('')}${!full && keys.length > 3 ? `<span class="cat">+${keys.length - 3}</span>` : ''}</div>` : ''}
-      <p class="small">${esc(a.specialties || 'Vedic astrology')}${a.languages ? '. ' + esc(a.languages) : ''}</p>
+      <p class="small ac-spec">${esc(a.specialties || 'Vedic astrology')}${a.languages ? ' · ' + esc(a.languages) : ''}</p>
       ${full ? `<p class="small mut">${esc(a.bio.length > 200 ? a.bio.slice(0, 200) + '…' : a.bio)}</p>` : ''}
-      <div class="rates"><span class="rate">${esc(price)}</span></div>
-      ${a.voice || a.video ? `<div class="media">Chat${a.voice ? ` · Voice ${esc(perMin(a.voice))}` : ''}${a.video ? ` · Video ${esc(perMin(a.video))}` : ''}</div>` : ''}
+      <div class="ac-price">${pf ? `<small class="pf">${pf}</small>` : ''}<b class="rate">${esc(pv.replace('/min', ''))}</b>${pv.endsWith('/min') ? '<small>/min</small>' : ''}</div>
+      ${a.voice || a.video ? `<div class="ac-media"><span>Chat ${esc(perMin(fromRate(a)))}</span>${a.voice ? `<span>Voice ${esc(perMin(a.voice))}</span>` : ''}${a.video ? `<span>Video ${esc(perMin(a.video))}</span>` : ''}</div>` : ''}
       <div class="acts"><button type="button" class="btn-s" data-live="${esc(a.id)}"${a.online && !a.busy ? '' : ' disabled'} aria-label="Chat now with ${esc(a.name)}">Chat now</button>
-      <button type="button" class="btn-s btn-outline" data-a="${esc(a.id)}" aria-label="Book a session with ${esc(a.name)}">Book session</button></div></article>`;
+      <button type="button" class="btn-s btn-soft" data-a="${esc(a.id)}" aria-label="Book a session with ${esc(a.name)}">Book session</button></div></article>`;
   }
   const first = me.user.name.split(/\s+/)[0], hr = new Date().getHours();
   $('hello').textContent = (hr < 12 ? 'Good morning, ' : hr < 17 ? 'Good afternoon, ' : 'Good evening, ') + first;
   $('today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const goKundli = () => $('v-kundli').hidden || showTab('kundli');
+  // ---- Home: row of stat cards (outlook, checklist, streak, wallet) ----
+  let statOut = null, statCheck = null;
+  const SI = {
+    sun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+    fire: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5 5 5.5 5 10.5A5 5 0 0 1 7 13c0-2 1-3.5 2-4.5.3 1.6 1 2.5 2 3 0-3.5-.5-6.5 1-9.5z"/></svg>',
+    rupee: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10M7 8.5h10M7 4c4 0 6 1.5 6 4.5S11 13 7 13l7 7"/></svg>'
+  };
+  const streakNow = () => {
+    const key = 'jk-t-' + ((($('n') && $('n').value) || me.user.name).trim().toLowerCase().replace(/\W+/g, '') || 'u'), t = window.KV && window.KV[key];
+    if (!t || !t.days) return 0;
+    const at = i => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); const r = t.days[d.toLocaleDateString('en-CA')]; return r ? (r.p || 0) : -1; };
+    let n = 0; for (let i = at(0) >= 70 ? 0 : 1; i < 730; i++) { if (at(i) >= 70) n++; else break; } return n;
+  };
+  function drawStats() {
+    const box = $('home-stats'); if (!box) return;
+    const st = streakNow();
+    const card = (cls, ic, pill, val, lab, go) => `<button type="button" class="stat" data-goto="${go}"><span class="stat-top"><span class="stat-ic ${cls}">${ic}</span>${pill ? `<span class="stat-pill">${pill}</span>` : ''}</span><b>${val}</b><span class="stat-lab">${lab}</span></button>`;
+    box.innerHTML = [
+      card('s-violet', SI.sun, statOut === null ? '' : 'Today', statOut === null ? '—' : statOut + '%', 'Today’s outlook', 'kundli'),
+      card('s-orange', SI.check, statCheck && statCheck[1] ? Math.round(statCheck[0] / statCheck[1] * 100) + '%' : '', statCheck ? `${statCheck[0]} of ${statCheck[1]}` : '—', 'Checklist done today', 'kundli'),
+      card('s-gold', SI.fire, st ? 'Keep going' : '', st + (st === 1 ? ' day' : ' days'), 'Current streak', 'prog'),
+      card('s-green', SI.rupee, '', wallet ? rupees(wallet.balance) : '—', 'Wallet balance', 'pay')
+    ].join('');
+  }
   const drawOutlook = () => {
     // read the report in English (the page may be showing Hindi)
     const read = () => {
@@ -292,17 +321,19 @@
       return tables[1] ? [...tables[1].querySelectorAll('tr')].slice(1).map(r => [r.cells[0].textContent.trim(), parseInt((r.cells[1].textContent.match(/(\d+)%/) || [])[1], 10)]).filter(r => !isNaN(r[1])) : [];
     };
     const rows = window.I18N ? window.I18N.englishSync(read) : read();
+    statOut = rows.length ? (rows.find(r => r[0] === 'Whole day') || rows[rows.length - 1])[1] : null; drawStats();
     if (!rows.length) { $('outlook-body').innerHTML = `<p class="small mut">Calculate your kundli to see today’s outlook for job, career, money and relationships.</p><button type="button" class="btn-s" data-goto="kundli">Calculate kundli</button>`; return; }
     const whole = rows.find(r => r[0] === 'Whole day') || rows[rows.length - 1], parts = rows.filter(r => r !== whole).slice(0, 4);
     const label = p => p >= 70 ? 'very favourable day' : p >= 58 ? 'favourable day' : p >= 45 ? 'balanced day' : p >= 32 ? 'day to take care' : 'difficult day';
-    $('outlook-body').innerHTML = `<div class="big"><b>${whole[1]}%</b><span class="mut">${label(whole[1])}</span></div>
-      <div class="meters">${parts.map(([n, p]) => `<div class="meter"><span>${esc(n.replace(/ and .*/, ''))}</span><span class="track" role="img" aria-label="${esc(n)} ${p}%"><span style="width:${p}%"></span></span><b>${p}%</b></div>`).join('')}</div>`;
+    $('outlook-body').innerHTML = `<div class="ol-wrap">${donut(whole[1], label(whole[1]))}
+      <div class="meters">${parts.map(([n, p]) => `<div class="meter"><span>${esc(n.replace(/ and .*/, ''))}</span><span class="track" role="img" aria-label="${esc(n)} ${p}%"><span style="width:${p}%"></span></span><b>${p}%</b></div>`).join('')}</div></div>`;
   };
   const drawCheck = () => {
     const box = $('todo');
-    if (!box) { $('check-count').textContent = ''; $('check-body').innerHTML = `<p class="small mut">Your daily remedies appear once your kundli is calculated.</p><button type="button" class="btn-s" data-goto="kundli">Calculate kundli</button>`; return; }
+    if (!box) { statCheck = null; drawStats(); $('check-count').textContent = ''; $('check-body').innerHTML = `<p class="small mut">Your daily remedies appear once your kundli is calculated.</p><button type="button" class="btn-s" data-goto="kundli">Calculate kundli</button>`; return; }
     const cbs = [...box.querySelectorAll('.ti input[type=checkbox]')], done = cbs.filter(c => c.checked).length, p = cbs.length ? Math.round(done / cbs.length * 100) : 0;
     const next = cbs.map((c, i) => ({ c, i, t: c.parentElement.querySelector('span').textContent })).filter(x => !x.c.checked).slice(0, 3);
+    statCheck = [done, cbs.length]; drawStats();
     $('check-count').textContent = `${done} of ${cbs.length}`;
     $('check-body').innerHTML = `<div class="pg" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="Checklist progress"><div style="width:${p}%"></div></div>
       ${next.length ? `<div>${next.map(x => `<label class="ti"><input type="checkbox" data-ci="${x.i}"><span>${esc(x.t)}</span></label>`).join('')}</div>` : '<p class="ok small">Everything is done for today.</p>'}
@@ -314,7 +345,7 @@
     $('consult-badge').innerHTML = pick ? badge(pick.status) : '';
     if (!pick) { $('consult-body').innerHTML = `<p class="small mut">No active consultation. Browse verified astrologers and send a request.</p><button type="button" class="btn-s btn-ghost" data-goto="astro">Find astrologer</button>`; return; }
     const d = (pick.astroPhone || '').replace(/\D/g, ''), wa = d.length === 10 ? '91' + d : d;
-    $('consult-body').innerHTML = `<div class="ac"><div class="hd"><div class="av lg" aria-hidden="true">${esc(initials(pick.astrologer))}</div><div><b>${esc(pick.astrologer)}</b><div class="small mut">${esc(pick.preferred || 'Time to be agreed')}</div></div></div></div>
+    $('consult-body').innerHTML = `<div class="ac"><div class="hd"><div class="av lg" translate="no" aria-hidden="true">${esc(initials(pick.astrologer))}</div><div><b>${esc(pick.astrologer)}</b><div class="small mut">${esc(pick.preferred || 'Time to be agreed')}</div></div></div></div>
       <div class="kv"><span class="mut">${pick.mode === 'live' ? 'Rate' : pick.status === 'confirmed' ? 'Paid' : 'Fee'}</span><b>${pick.mode === 'live' ? esc(perMin(pick.rate)) : pick.amount > 0 ? esc(rupees(pick.amount)) : 'Free'}</b></div>
       ${pick.payable ? `<button type="button" class="pay" data-pay="${esc(pick.id)}">Pay ${esc(rupees(pick.amount))} to confirm</button>`
         : pick.chat ? `<div class="acts" style="margin:0"><button type="button" data-chat="${esc(pick.id)}">Open chat</button>${pick.astroPhone ? `<a class="btn-like ghost" href="tel:${esc(d)}">Call</a>` : ''}</div>`
@@ -325,7 +356,7 @@
   const drawHomeAstros = () => { $('homeastro').innerHTML = astros.length ? astros.slice(0, 3).map(a => astroCard(a, false)).join('') : '<p class="small mut">Astrologers will appear here once the admin approves them.</p>'; };
   const drawFamily = () => {
     const ps = (window.KV && window.KV['jk-profiles']) || [];
-    $('fam').innerHTML = ps.length ? `<div class="chips">${ps.map((p, i) => `<button type="button" class="chip" data-prof="${i}"><span class="av sm" aria-hidden="true">${esc(initials(p.n))}</span><span>${esc(p.n)}<small>${esc(p.d)}${p.p ? ', ' + esc(p.p) : ''}</small></span></button>`).join('')}</div>
+    $('fam').innerHTML = ps.length ? `<div class="chips">${ps.map((p, i) => `<button type="button" class="chip" data-prof="${i}"><span class="av sm" translate="no" aria-hidden="true">${esc(initials(p.n))}</span><span>${esc(p.n)}<small>${esc(p.d)}${p.p ? ', ' + esc(p.p) : ''}</small></span></button>`).join('')}</div>
       <p class="small mut" style="margin-top:10px">Tap a profile to open their chart. Add more from My kundli with “Save profile”.</p>`
       : `<div class="empty" style="margin-top:14px"><span class="ico">${ICON.fam}</span><div class="txt"><h2>No family profiles yet</h2><p>Save birth details for your sister, brother or parents to switch between their charts in one tap.</p></div><button type="button" class="btn-ghost" id="add-prof">Add a profile</button></div>`;
   };
@@ -387,17 +418,9 @@
     $('heat').setAttribute('aria-label', `Calendar of the last 12 weeks: ${opened84.length} days opened, ${opened84.filter(x => x >= 70).length} days at 70% or more. Full list in the Day by day table.`);
     // trend chart
     const pts = Array.from({ length: 30 }, (_, k) => ({ i: 29 - k, p: pOf(29 - k), d: dayAt(29 - k) }));
-    const box = $('trend'), W = Math.max(box.clientWidth || 640, 280), H = box.clientHeight || 230, L = 36, R = 10, T = 12, B = 26;
-    const X = j => L + j * (W - L - R) / 29, Y = p => T + (100 - p) * (H - T - B) / 100;
-    let path = '', pen = false;
-    pts.forEach((o, j) => { if (o.p === null) { pen = false; return; } path += (pen ? 'L' : 'M') + X(j).toFixed(1) + ' ' + Y(o.p).toFixed(1) + ' '; pen = true; });
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-      ${[0, 50, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}%</text>`).join('')}
-      <line x1="${L}" x2="${W - R}" y1="${Y(70)}" y2="${Y(70)}" stroke="var(--gold)" stroke-dasharray="5 4"/>
-      <path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      ${pts.map((o, j) => o.p === null ? '' : `<circle cx="${X(j)}" cy="${Y(o.p)}" r="3.5" fill="var(--acc)"/>`).join('')}
-      ${pts.map((o, j) => (j % 7 === 0 && j < 28) || j === 29 ? `<text x="${X(j)}" y="${H - 6}" text-anchor="${j === 29 ? 'end' : j === 0 ? 'start' : 'middle'}" font-size="11" fill="var(--mut)">${o.d.getDate()} ${o.d.toLocaleDateString('en-IN', { month: 'short' })}</text>` : '').join('')}
-    </svg>`;
+    const box = $('trend');
+    box.innerHTML = pillChart(pts.map((o, j) => ({ v: o.p, x: (j % 7 === 0 && j < 28) || j === 29 ? `${o.d.getDate()} ${o.d.toLocaleDateString('en-IN', { month: 'short' })}` : '',
+      tip: `${o.d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${o.p === null ? 'not opened' : o.p + '%'}` })), { max: 100, ticks: [100, 50, 0], fmt: v => v + '%', goal: 70, goalLabel: '70%' });
     box.setAttribute('aria-label', `Daily completion for the last 30 days: average ${w30.avg}% with missed days counted as zero, ${w30.opened} days opened.`);
     // by group (last 30 days) and by weekday (last 12 weeks)
     const order = ['Morning', 'Day', 'Evening', 'Night', 'Food', 'Lifestyle', 'Your own tasks'], g = {};
@@ -407,7 +430,9 @@
     $('grp').innerHTML = gs.length ? gs.map(meter).join('') : '<p class="small mut">Tick a few tasks to see which part of the day you complete most.</p>';
     const wdN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], wa = wdN.map(() => [0, 0]);
     for (let i = 0; i < 84; i++) { const p = pOf(i); if (p === null) continue; const w = (dayAt(i).getDay() + 6) % 7; wa[w][0] += p; wa[w][1]++; }
-    $('wd').innerHTML = wa.some(x => x[1]) ? wdN.map((n, i) => wa[i][1] ? meter([n.slice(0, 3), Math.round(wa[i][0] / wa[i][1])]) : '').join('') : '<p class="small mut">No days recorded yet.</p>';
+    $('wd').innerHTML = wa.some(x => x[1]) ? pillChart(wdN.map((n, i) => ({ v: wa[i][1] ? Math.round(wa[i][0] / wa[i][1]) : null, x: n.slice(0, 3), tip: `${n}: ${wa[i][1] ? Math.round(wa[i][0] / wa[i][1]) + '%' : 'no days yet'}` })),
+      { max: 100, ticks: [100, 50, 0], fmt: v => v + '%', on: (new Date().getDay() + 6) % 7 }) : '<p class="small mut">No days recorded yet.</p>';
+    $('wd').classList.remove('meters');
     const tips = [];
     if (gs.length > 1) { const by = [...gs].sort((a, b) => b[1] - a[1]); tips.push(`Most completed: ${by[0][0]} (${by[0][1]}%). Least completed: ${by[by.length - 1][0]} (${by[by.length - 1][1]}%).`); }
     if (w7.opened && w30.opened) { const d = w7.avg - w30.avg; if (Math.abs(d) >= 5) tips.push(`This week is ${Math.abs(d)} points ${d > 0 ? 'above' : 'below'} your 30-day average.`); }
@@ -426,7 +451,7 @@
   // ---- navigation shortcuts ----
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-goto]'); if (g) { showTab(g.dataset.goto, true); return; }
-    if (e.target.closest('#go-todo, #open-todo')) { showTab('kundli'); setTimeout(() => { const t = $('todo') || $('profile'); t.scrollIntoView({ block: 'start' }); }, 30); }
+    if (e.target.closest('#go-todo, #open-todo, #qa-todo')) { showTab('kundli'); setTimeout(() => { const t = $('todo') || $('profile'); t.scrollIntoView({ block: 'start' }); }, 30); }
   });
   $('gsearch').onsubmit = e => { e.preventDefault(); $('aq').value = $('gq').value; showTab('astro', true); };
 
@@ -446,7 +471,8 @@
     catch (e) { $('dmsg').textContent = e.message; }
   };
 
-  const showTab = wireTabs(v => { if (v === 'astro') loadAstros(); if (v === 'req') loadReqs(); if (v === 'pay') loadPays(); if (v === 'home') { refreshHome(); loadReqs(); loadAstros(); } if (v === 'prog') drawProgress(); });
+  const showTab = wireTabs(v => { if (v === 'astro') loadAstros(); if (v === 'req') loadReqs(); if (v === 'pay') loadPays(); if (v === 'home') { refreshHome(); loadReqs(); loadAstros(); loadWallet(); } if (v === 'prog') drawProgress(); });
   if (location.hash.slice(1) !== 'home') { loadReqs(); loadAstros(); }
-  refreshHome();
+  refreshHome(); loadWallet();
+  document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#todo')) setTimeout(drawCheck, 50); });
 })();

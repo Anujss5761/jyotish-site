@@ -3,6 +3,7 @@
 // chat.js calls JKCall.attach(dialog), JKCall.update(chatState) on every refresh, and JKCall.start() from the call button.
 (() => {
   let dlg, rid = null, s = null, phase = 'idle', pc = null, local = null, seq = 0, poll = null, tick = null, ring = null, lock = null;
+  let route = null, spkId = '', earId = '', spk = true, noteT = null;
   let connectedAt = 0, connectingSince = 0, facing = 'user', muted = false, camOff = false, dismissed = 0, w2 = false, w1 = false, ice = null, skew = 0;
   const $c = id => dlg.querySelector('#' + id);
   const clock = () => Date.now() + skew;
@@ -30,6 +31,7 @@
           <div class="call-who"><b id="callname"></b><span id="callst"></span></div><span class="call-left" id="callleft"></span></div>
         <p class="call-note" id="callnote" aria-live="polite"></p>
         <div class="call-ctl">
+          <button type="button" class="call-round" id="callspk" aria-pressed="false" aria-label="Turn speaker on" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
           <button type="button" class="call-round" id="callmute" aria-pressed="false" aria-label="Mute microphone"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button type="button" class="call-round" id="callcam" aria-pressed="false" aria-label="Turn camera off"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3"/></svg></button>
           <button type="button" class="call-round" id="callflip" aria-label="Switch camera"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg></button>
@@ -41,6 +43,7 @@
     $c('callend').onclick = () => hangup(true, 'Call ended.');
     $c('callback').onclick = () => { $c('callov').hidden = true; mini(); };
     $c('callmini').onclick = () => { $c('callov').hidden = false; $c('callmini').hidden = true; };
+    $c('callspk').onclick = () => setSpeaker(!spk, true);
     $c('callmute').onclick = () => { muted = !muted; local && local.getAudioTracks().forEach(t => t.enabled = !muted); controls(); };
     $c('callcam').onclick = () => { camOff = !camOff; local && local.getVideoTracks().forEach(t => t.enabled = !camOff); controls(); };
     $c('callflip').onclick = flip;
@@ -65,6 +68,10 @@
   function controls() {
     const v = isVideo();
     $c('callcam').hidden = $c('callflip').hidden = !v;
+    // speaker button: on phones only (a computer always plays through its speakers)
+    $c('callspk').hidden = !(route || matchMedia('(pointer:coarse)').matches);
+    if (route) $c('callspk').setAttribute('aria-pressed', spk); else $c('callspk').removeAttribute('aria-pressed'); $c('callspk').classList.toggle('on', !!route && spk);
+    $c('callspk').setAttribute('aria-label', spk ? 'Turn speaker off' : 'Turn speaker on');
     $c('callmute').setAttribute('aria-pressed', muted); $c('callmute').classList.toggle('off', muted);
     $c('callmute').setAttribute('aria-label', muted ? 'Unmute microphone' : 'Mute microphone');
     $c('callcam').setAttribute('aria-pressed', camOff); $c('callcam').classList.toggle('off', camOff);
@@ -129,12 +136,46 @@
     pc.addEventListener('icegatheringstatechange', () => { if (pc && pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
   });
 
+  // ---- loudspeaker or earpiece ----
+  // Android Chrome lists the loudspeaker and the earpiece as two microphones ("Speakerphone", "Headset earpiece");
+  // picking one moves the sound there too. Browsers that support setSinkId with named outputs use that instead.
+  // iPhone browsers don't let websites choose, so the button explains that.
+  function flash(t) { const n = $c('callnote'); if (n.dataset.keep) return; n.textContent = t; clearTimeout(noteT); noteT = setTimeout(() => { if (n.textContent === t) n.textContent = ''; }, 2500); }
+  async function setupRoute() {
+    route = null; spkId = earId = ''; spk = true;
+    try {
+      const ds = await navigator.mediaDevices.enumerateDevices();
+      const ins = ds.filter(d => d.kind === 'audioinput'), outs = ds.filter(d => d.kind === 'audiooutput');
+      const sIn = ins.find(d => /speaker/i.test(d.label)), eIn = ins.find(d => /earpiece/i.test(d.label));
+      const sOut = outs.find(d => /speaker/i.test(d.label)), eOut = outs.find(d => /earpiece|receiver/i.test(d.label));
+      if (sIn && eIn) { route = 'mic'; spkId = sIn.deviceId; earId = eIn.deviceId; }
+      else if (sOut && eOut && $c('callra').setSinkId) { route = 'sink'; spkId = sOut.deviceId; earId = eOut.deviceId; }
+      if (route === 'mic') { const t = local && local.getAudioTracks()[0], cur = t && t.getSettings ? t.getSettings().deviceId : ''; spk = cur !== earId; }
+      // like a phone call: video calls start on the loudspeaker, voice calls on the earpiece
+      if (route && spk !== isVideo()) await setSpeaker(isVideo(), false);
+    } catch (e) { route = null; }
+    controls();
+  }
+  async function setSpeaker(on, tell) {
+    if (!route) { if (tell) flash('Your phone doesn’t let websites switch between the speaker and the earpiece. Use the volume buttons, or connect earphones.'); return; }
+    try {
+      if (route === 'mic' && local && pc) {
+        const ns = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: on ? spkId : earId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const nt = ns.getAudioTracks()[0], snd = pc.getSenders().find(x => x.track && x.track.kind === 'audio');
+        if (snd) await snd.replaceTrack(nt);
+        local.getAudioTracks().forEach(t => { t.stop(); local.removeTrack(t); }); local.addTrack(nt); nt.enabled = !muted;
+      } else if (route === 'sink') await $c('callra').setSinkId(on ? spkId : earId);
+      spk = on; if (tell) flash(on ? 'Speaker on' : 'Earpiece on');
+    } catch (e) { if (tell) flash('Could not switch the speaker. Please try again.'); }
+    controls();
+  }
+
   async function start() {
     if (phase !== 'idle' || !s || !s.canCall) return;
     if ((!navigator.mediaDevices && !window.JK_FAKE_MEDIA) || !window.RTCPeerConnection) { say('This browser cannot make calls. Please use Chrome, or the backup call room.'); return; }
     phase = 'outgoing'; connectedAt = 0; show(); status('Starting…');
     try {
-      local = await media(); await makePc();
+      local = await media(); await makePc(); await setupRoute();
       await pc.setLocalDescription(await pc.createOffer()); await gathered();
       if (phase !== 'outgoing') return;
       const r = await api(`/api/call/${rid}`, { method: 'POST', body: { action: 'ring', sdp: pc.localDescription.sdp } });
@@ -152,7 +193,7 @@
     try {
       const c = await api(`/api/call/${rid}`);
       if (c.state !== 'ringing' || !c.offer) throw new Error('This call has ended.');
-      seq = c.seq; local = await media(); await makePc();
+      seq = c.seq; local = await media(); await makePc(); await setupRoute();
       await pc.setRemoteDescription({ type: 'offer', sdp: c.offer });
       await pc.setLocalDescription(await pc.createAnswer()); await gathered();
       if (phase !== 'connecting') return;
@@ -212,7 +253,7 @@
     if (local) { local.getTracks().forEach(t => t.stop()); local = null; }
     if (lock) { lock.release().catch(() => {}); lock = null; }
     if (dlg) { $c('callrv').srcObject = null; $c('callra').srcObject = null; $c('calllv').srcObject = null; $c('callov').hidden = true; $c('callov').classList.remove('has-video'); $c('callin').hidden = true; $c('callmini').hidden = true; }
-    phase = 'idle'; connectedAt = 0; w1 = w2 = false;
+    phase = 'idle'; connectedAt = 0; w1 = w2 = false; route = null; spk = true;
   }
   async function hangup(tell, why) {
     if (phase === 'idle') return;

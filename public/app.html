@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3a3fa8">
+<meta name="theme-color" content="#f3f2f9">
 <title>My account | Jyotish Kundli</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#3a3fa8">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script src="/js/theme.js"></script>
 <link rel="stylesheet" href="/css/style.css">
+<script src="/js/places.js"></script>
 <script src="/lib/astronomy.browser.min.js"></script>
 <script src="/lib/jspdf.umd.min.js"></script>
 <script src="/lib/jspdf.plugin.autotable.min.js"></script>
@@ -27,21 +28,30 @@
 <button type="button" data-v="pay" data-t="Payments"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>Payments</span></button>
 <button type="button" data-v="acct" data-t="Account"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Account</span></button>
 </nav>
-<div class="side-foot"><div class="av sm" data-initials aria-hidden="true"></div><div class="who"><b data-who></b><span class="small mut">Member</span></div><button type="button" class="icon-btn" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></div>
+<div class="promo"><span class="promo-ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6-4 12"/></svg></span><p>Talk to a verified astrologer by chat, voice or video call</p><button type="button" data-goto="astro">Find astrologer</button></div>
+<div class="side-foot"><div class="av sm" data-initials translate="no" aria-hidden="true"></div><div class="who"><b data-who></b><span class="small mut">Member</span></div><button type="button" class="icon-btn" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></div>
 </aside>
 <div class="body">
 <header class="bar">
 <a class="brand" href="/app.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Jyotish Kundli</span></a>
 <form class="search" id="gsearch" role="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><label class="vh" for="gq">Search astrologers</label><input id="gq" type="search" placeholder="Search astrologers by name, language or specialty"></form>
-<button type="button" class="btn-ghost hide-sm" data-goto="astro">Find astrologer</button>
-<button type="button" class="hide-sm" data-goto="kundli"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New kundli</button>
+<button type="button" class="icon-btn bell hide-sm" data-v="req" aria-label="Requests and payments due" title="Requests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="bell-dot" id="bellbadge" hidden></span></button>
+<button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch to dark mode"></button>
 <div class="lang-sw" role="group" aria-label="Language" translate="no"><button type="button" data-lang="en" aria-pressed="true" title="English">EN</button><button type="button" data-lang="hi" aria-pressed="false" title="हिन्दी">हिं</button></div>
+<button type="button" class="bar-user hide-sm" data-v="acct" aria-label="Account"><span class="av sm" data-initials translate="no" aria-hidden="true"></span><span class="bu-t"><b data-who></b><small>Member</small></span></button>
 <button type="button" class="icon-btn bar-out" data-logout aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button>
 </header>
 <main id="main" class="content">
 <section id="v-home" class="view">
-<h1 id="hello">Welcome</h1>
-<p class="lead" id="today"></p>
+<div class="hello-row"><div><h1 id="hello">Welcome</h1>
+<p class="lead" id="today"></p></div>
+<div class="qa" role="group" aria-label="Quick actions">
+<button type="button" class="qa-b main" data-goto="kundli"><span class="qa-i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New kundli</span></button>
+<button type="button" class="qa-b" data-goto="astro"><span class="qa-i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11l2 2 4-4"/></svg></span><span>Astrologers</span></button>
+<button type="button" class="qa-b" data-goto="pay"><span class="qa-i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg></span><span>Add money</span></button>
+<button type="button" class="qa-b" id="qa-todo"><span class="qa-i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span><span>Checklist</span></button>
+</div></div>
+<div class="stats" id="home-stats" aria-label="Today at a glance"></div>
 <div class="dash">
 <section class="card" id="c-outlook" aria-labelledby="h-outlook"><div class="card-hd"><h2 id="h-outlook">Today’s outlook</h2><button type="button" class="link" data-goto="kundli">Details</button></div><div id="outlook-body"><p class="small mut">Loading your chart…</p></div></section>
 <section class="card" id="c-check" aria-labelledby="h-check"><div class="card-hd"><h2 id="h-check">Daily checklist</h2><span class="small mut" id="check-count"></span></div><div id="check-body"><p class="small mut">Loading…</p></div></section>
@@ -61,9 +71,11 @@
 <div class="row"><label>Gender<select id="g"><option>Male</option><option>Female</option><option>Other</option></select></label>
 <label>Date of birth<input id="d" type="date" required></label></div>
 <div class="row"><label>Time of birth<input id="t" type="time" required></label>
-<label>Place of birth<input id="p" list="cl" placeholder="Type a city" required><datalist id="cl"></datalist></label></div>
+<label>State<select id="st"><option value="">All states</option></select></label></div>
+<label>Place of birth<input id="p" list="cl" placeholder="Type a city, town or village" required><datalist id="cl"></datalist></label>
 <div class="row3"><label>Latitude<input id="la" type="number" step="any" required></label><label>Longitude<input id="lo" type="number" step="any" required></label><label>UTC offset<input id="tz" type="number" step="0.25" value="5.5" required></label></div>
-<p class="mut small">Choose a listed city to fill coordinates, or type latitude and longitude yourself (east and north are positive). The rising sign changes about every two hours, so an accurate birth time matters.</p>
+<label>Rahu and Ketu<select id="nd"><option value="true">True node (default)</option><option value="mean">Mean node</option></select></label>
+<p class="mut small">Choose your state, then a listed city or town to fill coordinates, or type latitude and longitude yourself (east and north are positive). City list: <a href="https://github.com/dr5hn/countries-states-cities-database" target="_blank" rel="noopener">Countries States Cities Database</a> (ODbL). The rising sign changes about every two hours, so an accurate birth time matters.</p>
 <button type="submit">Calculate my chart</button>
 <div class="row"><button type="button" id="sp" class="gh">Save profile</button><button type="button" id="rf" class="gh">Reset form</button></div>
 <label>Saved profiles<select id="pf"><option value="">None saved yet</option></select></label>

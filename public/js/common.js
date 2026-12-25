@@ -108,3 +108,26 @@ function askConfirm(msg, okText = 'Confirm') {
     d.showModal();
   });
 }
+
+// ---- charts in the dashboard style ----
+// pillChart: rounded bars on pale lavender, one highlighted bar with a value bubble (like a cashflow chart).
+// items: [{ v: number or null, x: 'axis label', tip: 'full text' }]; opts: { max, ticks, fmt, on (index to highlight), goal, goalLabel }
+function pillChart(items, o = {}) {
+  const max = o.max || Math.max(1, ...items.map(i => i.v || 0)), fmt = o.fmt || (v => String(v));
+  const ticks = o.ticks || [max, Math.round(max / 2), 0];
+  let on = o.on !== undefined ? o.on : items.length - 1;
+  if (items[on] && items[on].v === null) { const k = items.map(i => i.v !== null).lastIndexOf(true); on = k; }
+  return `<div class="pchart${items.length > 16 ? ' dense' : ''}"><div class="pc-y" aria-hidden="true">${ticks.map(t => `<span>${esc(fmt(t))}</span>`).join('')}</div>
+    <div class="pc-plot">${o.goal !== undefined ? `<div class="pc-goal" style="bottom:calc(24px + (100% - 24px) * ${(o.goal / max).toFixed(3)})" aria-hidden="true">${o.goalLabel ? `<span>${esc(o.goalLabel)}</span>` : ''}</div>` : ''}
+    <div class="pc-cols">${items.map((it, i) => `<div class="pc-col${i === on ? ' on' : ''}${it.v === null ? ' none' : ''}" title="${esc(it.tip || '')}"><div class="pc-track"><div class="pc-bar" style="height:${it.v === null ? 0 : Math.max(4, it.v / max * 100)}%" data-t="${it.v === null ? '' : esc(fmt(it.v))}">${i === on && it.v !== null ? `<span class="pc-tip">${esc(fmt(it.v))}</span><i class="pc-dot"></i>` : ''}</div></div><span class="pc-x">${esc(it.x || '')}</span></div>`).join('')}</div></div></div>`;
+}
+// donut: a violet ring showing a percentage, with the number in the middle.
+let donutN = 0;
+function donut(p, label) {
+  const r = 40, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p)), d = v / 100 * c, id = 'dg' + (++donutN);
+  return `<div class="donut"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b74ff"/><stop offset="1" stop-color="var(--acc)"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--acc-soft)" stroke-width="12"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="url(#${id})" stroke-width="12" stroke-linecap="round" stroke-dasharray="${d.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 50 50)"/>
+    ${v > 3 && v < 97 ? `<circle cx="${(50 + r * Math.sin(v / 100 * 2 * Math.PI)).toFixed(1)}" cy="${(50 - r * Math.cos(v / 100 * 2 * Math.PI)).toFixed(1)}" r="4.5" fill="var(--gold-bg)" stroke="var(--card)" stroke-width="2"/>` : ''}</svg>
+    <div class="dn-c"><b>${v}%</b>${label ? `<span>${esc(label)}</span>` : ''}</div></div>`;
+}
