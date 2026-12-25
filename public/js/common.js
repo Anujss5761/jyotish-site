@@ -1,4 +1,6 @@
 // Shared helpers for every page
+// Features that are paused: change false to true here to show Career & City Guidance again everywhere.
+window.JK_FEATURES = { guidance: false };
 // Installable app: register the small offline helper (not in the preview)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.JK_PREVIEW) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { }));
 // Opened as a file or with a static server (like VS Code Live Server)? The pages need the Node server for accounts and data.
@@ -131,3 +133,6 @@ function donut(p, label) {
     ${v > 3 && v < 97 ? `<circle cx="${(50 + r * Math.sin(v / 100 * 2 * Math.PI)).toFixed(1)}" cy="${(50 - r * Math.cos(v / 100 * 2 * Math.PI)).toFixed(1)}" r="4.5" fill="var(--gold-bg)" stroke="var(--card)" stroke-width="2"/>` : ''}</svg>
     <div class="dn-c"><b>${v}%</b>${label ? `<span>${esc(label)}</span>` : ''}</div></div>`;
 }
+
+// Hide parts of the page that belong to a paused feature
+for (const el of document.querySelectorAll('[data-feature]')) if (!JK_FEATURES[el.dataset.feature]) el.hidden = true;

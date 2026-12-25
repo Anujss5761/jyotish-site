@@ -66,7 +66,7 @@
         ${r.note ? `<p class="small"><b>Your note:</b> ${esc(r.note)}</p>` : ''}
         ${r.phone ? `<p class="small ok">Contact: <a href="tel:${esc(digits)}">${esc(r.phone)}</a> or <a href="https://wa.me/${esc(digits.length === 10 ? '91' + digits : digits)}" target="_blank" rel="noopener">WhatsApp</a></p>` : (r.status === 'pending' ? `<p class="small mut">${r.amount > 0 ? 'After you accept, the user pays online. Their phone number appears once payment is confirmed.' : 'Accept to see the user’s phone number.'}</p>` : r.status === 'accepted' ? `<p class="small mut">Waiting for the user to pay ${esc(rupees(r.amount))}.</p>` : '')}
         ${r.birth && ['pending', 'accepted', 'confirmed'].includes(r.status) ? birthCard(r.birth) : r.birth ? `<details class="small"><summary>Birth details: ${esc(r.birth.name)}</summary>${birthCard(r.birth)}</details>` : ''}
-        ${r.chat ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
+        ${r.chat || (JK_FEATURES.guidance && r.guidanceShared) ? `<div class="acts">${r.chat ? `<button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button>` : ''}${JK_FEATURES.guidance && r.guidanceShared ? `<button type="button" class="btn-s btn-ghost" data-guide="${esc(r.id)}">Career &amp; City guidance</button>` : ''}</div>` : ''}
         ${r.mode !== 'live' && (ACTIONS[r.status] || []).length ? `<div class="acts">${ACTIONS[r.status].map(([s, l, cls]) => `<button type="button" class="btn-s ${cls}" data-id="${esc(r.id)}" data-s="${s}" data-l="${esc(l)}">${l}</button>`).join('')}</div>` : ''}</article>`;
       }).join('') : '<p class="mut">No requests yet. Requests from users will appear here.</p>';
     } catch (e) { $('rlist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
@@ -81,8 +81,19 @@
   };
   const alertBox = t => { $('livein').insertAdjacentHTML('afterbegin', `<p class="err small" role="alert">${esc(t)}</p>`); };
   $('livein').onclick = chatClick;
+  // Career & City guidance a user chose to share with this astrologer (read only)
+  const showGuide = async id => {
+    let d = $('gdlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'gdlg'; d.className = 'gdlg'; d.setAttribute('aria-labelledby', 'gdlg-h'); document.body.appendChild(d); }
+    d.innerHTML = '<div class="gdlg-hd"><h2 id="gdlg-h">Career &amp; City guidance</h2><button type="button" class="btn-ghost btn-s" id="gdlg-x">Close</button></div><div id="gdlg-b"><p class="small mut">Loading…</p></div>';
+    $('gdlg-x').onclick = () => d.close();
+    d.showModal();
+    try { const g = await api('/api/astro/requests/' + encodeURIComponent(id) + '/guidance'); $('gdlg-b').innerHTML = window.JKGuideView ? JKGuideView.sharedView(g.result, g.inputs) + `<p class="small mut">Shared by the user. Saved ${esc(fmtDate(g.updated))}.</p>` : ''; }
+    catch (err) { $('gdlg-b').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+  };
   $('rlist').onclick = async e => {
     if (await chatClick(e)) return;
+    const gb = e.target.closest('button[data-guide]'); if (gb) return showGuide(gb.dataset.guide);
     const b = e.target.closest('button[data-id]'); if (!b) return;
     pending = { id: b.dataset.id, status: b.dataset.s };
     $('ndh').textContent = b.dataset.l + ' this request'; $('nds').textContent = b.dataset.l; $('ndmsg').textContent = ''; $('nds').disabled = false; $('nd').showModal();

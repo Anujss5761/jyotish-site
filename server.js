@@ -213,9 +213,123 @@ async function removeUser(uid) {
   await db.run('DELETE FROM messages WHERE request_id IN (SELECT id FROM requests WHERE user_id=? OR astrologer_id=?)', [uid, uid]);
   await db.run('DELETE FROM wallet_tx WHERE user_id=?', [uid]);
   for (const s of ['DELETE FROM kv WHERE user_id=?', 'DELETE FROM astrologers WHERE user_id=?', 'DELETE FROM ask_log WHERE user_id=?',
-    'DELETE FROM requests WHERE user_id=? OR astrologer_id=?', 'DELETE FROM users WHERE id=?'])
+    'DELETE FROM guidance WHERE user_id=?', 'DELETE FROM requests WHERE user_id=? OR astrologer_id=?', 'DELETE FROM users WHERE id=?'])
     await db.run(s, s.includes(' OR ') ? [uid, uid] : [uid]);
 }
+
+// ---------- Career & City Guidance ----------
+// The kundli engine runs in the browser; these routes keep each user's confirmed details and results (private),
+// the admin-editable rules, and sharing with an astrologer the user chooses.
+const GCFG_FILE = path.join(__dirname, 'guidance-config.json');
+const GCFG_DEFAULT = (() => { try { return JSON.parse(fs.readFileSync(GCFG_FILE, 'utf8')); } catch (e) { console.error('guidance-config.json:', e.message); return null; } })();
+async function guidanceConfig() {
+  const row = await db.get('SELECT body, version, updated FROM guidance_config WHERE id=1');
+  if (row) { try { return { cfg: JSON.parse(row.body), version: Number(row.version), updated: Number(row.updated), custom: true }; } catch (e) { console.error('guidance_config row is not valid JSON'); } }
+  return { cfg: GCFG_DEFAULT, version: 1, updated: null, custom: false };
+}
+function checkGuidanceConfig(c) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return 'The rules must be a JSON object.';
+  if (!c.weights || typeof c.weights !== 'object') return '"weights" is missing.';
+  for (const k of ['houseLord', 'exalted', 'own', 'debilitated', 'mahadasha', 'antardasha', 'scale']) if (!num(c.weights[k])) return `weights.${k} must be a number.`;
+  if (!(c.weights.scale > 0)) return 'weights.scale must be more than 0.';
+  if (!Array.isArray(c.professions) || c.professions.length < 5 || c.professions.length > 100) return '"professions" must be a list of 5 to 100 items.';
+  const PLS = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'], ids = new Set();
+  for (const [i, p] of c.professions.entries()) {
+    const at = `professions[${i}]`;
+    if (!p || typeof p.id !== 'string' || !/^[a-z0-9_-]{2,40}$/.test(p.id)) return `${at}.id must be 2-40 lowercase letters, numbers, - or _.`;
+    if (ids.has(p.id)) return `${at}.id "${p.id}" is used twice.`; ids.add(p.id);
+    if (typeof p.name !== 'string' || !p.name.trim()) return `${at}.name is missing.`;
+    if (!p.planets || !Object.keys(p.planets).length) return `${at}.planets needs at least one planet.`;
+    for (const [k, v] of Object.entries(p.planets)) { if (!PLS.includes(k)) return `${at}.planets: "${k}" is not a planet name.`; if (!num(v)) return `${at}.planets.${k} must be a number.`; }
+    for (const [k, v] of Object.entries(p.houses || {})) if (!(+k >= 1 && +k <= 12) || !num(v)) return `${at}.houses must use house numbers 1-12 with number weights.`;
+    for (const [k, v] of Object.entries(p.d10 || {})) if (!PLS.includes(k) || !num(v)) return `${at}.d10 must use planet names with number weights.`;
+    for (const k of ['strengths', 'challenges', 'steps', 'keywords']) if (p[k] !== undefined && (!Array.isArray(p[k]) || p[k].some(x => typeof x !== 'string'))) return `${at}.${k} must be a list of text.`;
+  }
+  if (!c.remedies || typeof c.remedies !== 'object') return '"remedies" is missing.';
+  for (const [k, r] of Object.entries(c.remedies)) if (!PLS.includes(k) || !r || typeof r.area !== 'string') return `remedies.${k} needs an "area" text.`;
+  if (!Array.isArray(c.cities) || c.cities.length < 5) return '"cities" must list at least 5 cities.';
+  for (const [i, x] of c.cities.entries()) if (!Array.isArray(x) || typeof x[0] !== 'string' || !num(x[2]) || !num(x[3]) || Math.abs(x[2]) > 90 || Math.abs(x[3]) > 180) return `cities[${i}] must be ["Name", "State", latitude, longitude].`;
+  if (!c.directions || ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].some(d => !PLS.includes(c.directions[d]))) return '"directions" must give a planet for N, NE, E, SE, S, SW, W and NW.';
+  if (!c.city || !num(c.city.favourable) || !num(c.city.challenging) || !num(c.city.farKm)) return '"city" needs favourable, challenging and farKm numbers.';
+  if (!c.phase || ['studentMaxAge', 'jobSeekerMaxAge', 'retiredMinAge', 'businessMargin', 'homemakerMargin'].some(k => !num(c.phase[k]))) return '"phase" needs studentMaxAge, jobSeekerMaxAge, retiredMinAge, businessMargin and homemakerMargin numbers.';
+  if (c.translations !== undefined && (typeof c.translations !== 'object' || Object.values(c.translations).some(v => typeof v !== 'string'))) return '"translations" must map English text to Hindi text.';
+  return null;
+}
+const gKey = v => { const k = str(v, 120); return /^[\w .|:-]{1,120}$/.test(k) ? k : null; };
+app.get('/api/guidance/config', need(), wrap(async (req, res) => {
+  const g = await guidanceConfig();
+  if (!g.cfg) return bad(res, 'Guidance rules are not available. Please tell the site owner.', 503);
+  res.set('Cache-Control', 'no-cache').json({ version: g.version, cfg: g.cfg });
+}));
+app.get('/api/guidance', need('user'), wrap(async (req, res) => {
+  const p = gKey(req.query.p); if (!p) return bad(res, 'Missing profile.');
+  const row = await db.get('SELECT inputs, fp, result, updated FROM guidance WHERE user_id=? AND pkey=?', [req.user.id, p]);
+  if (!row) return res.json({ found: false });
+  const parse = (t, d) => { try { return JSON.parse(t); } catch (e) { return d; } };
+  res.json({ found: true, inputs: parse(row.inputs, {}), fp: row.fp, result: row.result ? parse(row.result, null) : null, updated: Number(row.updated) });
+}));
+app.put('/api/guidance', need('user'), limit('guidance', 60, 6e4), wrap(async (req, res) => {
+  const p = gKey(req.body?.p); if (!p) return bad(res, 'Missing profile.');
+  const inputs = JSON.stringify(req.body?.inputs ?? {}), result = req.body?.result == null ? null : JSON.stringify(req.body.result), fp = str(req.body?.fp, 200);
+  if (inputs.length > 5000) return bad(res, 'Your details are too long to save.', 413);
+  if (result && result.length > 300000) return bad(res, 'This result is too large to save.', 413);
+  const n = await db.get('SELECT COUNT(*) AS c FROM guidance WHERE user_id=?', [req.user.id]);
+  const exists = await db.get('SELECT pkey FROM guidance WHERE user_id=? AND pkey=?', [req.user.id, p]);
+  if (!exists && n.c >= 20) return bad(res, 'You can keep guidance for up to 20 profiles. Delete one in My kundli first.', 413);
+  await db.run('INSERT INTO guidance (user_id,pkey,inputs,fp,result,updated) VALUES (?,?,?,?,?,?) ON CONFLICT (user_id,pkey) DO UPDATE SET inputs=excluded.inputs, fp=excluded.fp, result=excluded.result, updated=excluded.updated',
+    [req.user.id, p, inputs, fp, result, now()]);
+  res.json({ ok: true });
+}));
+app.delete('/api/guidance', need('user'), wrap(async (req, res) => {
+  const p = gKey(req.query.p); if (!p) return bad(res, 'Missing profile.');
+  await db.run('DELETE FROM guidance WHERE user_id=? AND pkey=?', [req.user.id, p]);
+  await db.run("UPDATE requests SET share_guidance='' WHERE user_id=? AND share_guidance=?", [req.user.id, p]);
+  res.json({ ok: true });
+}));
+app.get('/api/guidance/list', need('user'), wrap(async (req, res) => {
+  const rows = await db.all('SELECT pkey, updated FROM guidance WHERE user_id=? AND result IS NOT NULL ORDER BY updated DESC', [req.user.id]);
+  res.json(rows.map(r => ({ p: r.pkey, updated: Number(r.updated) })));
+}));
+// share (or stop sharing) saved guidance with the astrologer of one of the user's own requests
+app.post('/api/requests/:id/share-guidance', need('user'), wrap(async (req, res) => {
+  const r = await db.get('SELECT * FROM requests WHERE id=? AND user_id=?', [str(req.params.id, 40), req.user.id]);
+  if (!r) return bad(res, 'Request not found.', 404);
+  if (!req.body?.on) { await db.run("UPDATE requests SET share_guidance='' WHERE id=?", [r.id]); return res.json({ ok: true, shared: false }); }
+  let p = req.body?.p ? gKey(req.body.p) : null;
+  if (p && !(await db.get('SELECT pkey FROM guidance WHERE user_id=? AND pkey=? AND result IS NOT NULL', [req.user.id, p]))) p = null;
+  if (!p) { const b = parseBirth(r.birth), want = b ? `${String(b.name || '').toLowerCase().replace(/\W+/g, '')}|${b.dob || ''}` : '';
+    const row = (want && await db.get('SELECT pkey FROM guidance WHERE user_id=? AND pkey=? AND result IS NOT NULL', [req.user.id, want])) || await db.get('SELECT pkey FROM guidance WHERE user_id=? AND result IS NOT NULL ORDER BY updated DESC', [req.user.id]);
+    p = row && row.pkey; }
+  if (!p) return bad(res, 'Open My kundli → Career & City first, so there is guidance to share.', 409);
+  await db.run('UPDATE requests SET share_guidance=? WHERE id=?', [p, r.id]);
+  res.json({ ok: true, shared: true });
+}));
+app.get('/api/astro/requests/:id/guidance', need('astrologer'), wrap(async (req, res) => {
+  const r = await db.get('SELECT * FROM requests WHERE id=? AND astrologer_id=?', [str(req.params.id, 40), req.user.id]);
+  if (!r) return bad(res, 'Request not found.', 404);
+  if (!r.share_guidance) return bad(res, 'The user has not shared their Career & City guidance with you.', 403);
+  const row = await db.get('SELECT inputs, result, updated FROM guidance WHERE user_id=? AND pkey=?', [r.user_id, r.share_guidance]);
+  if (!row || !row.result) return bad(res, 'The shared guidance is no longer available.', 404);
+  res.json({ inputs: JSON.parse(row.inputs || '{}'), result: JSON.parse(row.result), updated: Number(row.updated) });
+}));
+app.get('/api/admin/guidance/config', need('admin'), wrap(async (req, res) => {
+  const g = await guidanceConfig(); res.json({ version: g.version, cfg: g.cfg, custom: g.custom, updated: g.updated });
+}));
+app.put('/api/admin/guidance/config', need('admin'), wrap(async (req, res) => {
+  const c = req.body?.cfg, err = checkGuidanceConfig(c);
+  if (err) return bad(res, err);
+  const body = JSON.stringify(c); if (body.length > 400000) return bad(res, 'The rules are too large (max 400 KB).', 413);
+  const g = await guidanceConfig(), v = g.version + 1;
+  await db.run('INSERT INTO guidance_config (id,body,version,updated,updated_by) VALUES (1,?,?,?,?) ON CONFLICT (id) DO UPDATE SET body=excluded.body, version=excluded.version, updated=excluded.updated, updated_by=excluded.updated_by', [body, v, now(), req.user.id]);
+  res.json({ ok: true, version: v });
+}));
+app.post('/api/admin/guidance/reset', need('admin'), wrap(async (req, res) => {
+  if (!GCFG_DEFAULT) return bad(res, 'guidance-config.json is missing on the server.', 500);
+  const g = await guidanceConfig(), v = g.version + 1;
+  await db.run('INSERT INTO guidance_config (id,body,version,updated,updated_by) VALUES (1,?,?,?,?) ON CONFLICT (id) DO UPDATE SET body=excluded.body, version=excluded.version, updated=excluded.updated, updated_by=excluded.updated_by', [JSON.stringify(GCFG_DEFAULT), v, now(), req.user.id]);
+  res.json({ ok: true, version: v });
+}));
 
 // ---------- saved app data (profiles, checklist progress) ----------
 app.get('/api/kv', need(), wrap(async (req, res) => {
@@ -425,7 +539,8 @@ app.get('/api/astro/requests', need('astrologer'), wrap(async (req, res) => {
 
 const reqInfo = r => ({ id: r.id, status: r.status, mode: r.mode || 'session', cat: r.cat || '', catName: CATS[r.cat] || '', minutes: r.minutes, rate: r.rate,
   amount: r.amount, preferred: r.preferred, message: r.message, note: r.note, created: r.created, updated: r.updated,
-  started: r.started || null, ended: r.ended || null, usedSec: r.used_sec || 0, chat: ['confirmed', 'completed', 'active'].includes(r.status), birth: parseBirth(r.birth), medium: r.medium || 'chat' });
+  started: r.started || null, ended: r.ended || null, usedSec: r.used_sec || 0, chat: ['confirmed', 'completed', 'active'].includes(r.status), birth: parseBirth(r.birth), medium: r.medium || 'chat',
+  guidanceShared: !!r.share_guidance });
 // pending -> accepted (user pays) -> confirmed -> completed. Free consultations skip straight to confirmed.
 // Live chats: pending -> active (billing from the wallet) -> completed.
 const FLOW = { pending: ['accepted', 'declined'], accepted: ['declined'], confirmed: ['completed', 'declined'] };
@@ -859,7 +974,7 @@ app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 const pick = (sub, name) => [path.join(__dirname, 'public', sub, name), path.join(__dirname, name)].find(f => fs.existsSync(f));
 // Every update changes VER, so browsers always load matching versions of the pages, scripts and styles
 // (an old cached script next to a new page can stop the page from loading).
-const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call', 'theme', 'places'];
+const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call', 'theme', 'places', 'mantras', 'guidance-engine', 'guidance'];
 const ASSETS = [['css', 'style.css'], ...JS.map(j => ['js', j + '.js'])].map(([d, n]) => [`/${d}/${n}`, pick(d, n)]);
 const VER = crypto.createHash('sha1').update(ASSETS.map(([, f]) => f ? fs.readFileSync(f) : '').join('|')).digest('hex').slice(0, 10);
 const send = file => (req, res) => {
@@ -869,7 +984,7 @@ const send = file => (req, res) => {
 const PAGES = ['index', 'app', 'astrologer', 'admin'];
 for (const pg of PAGES) {
   const f = pick('', pg + '.html');
-  const html = f ? fs.readFileSync(f, 'utf8').replace(/(src|href)="(\/(?:js|css)\/[a-z0-9]+\.(?:js|css))"/g, `$1="$2?v=${VER}"`) : null;
+  const html = f ? fs.readFileSync(f, 'utf8').replace(/(src|href)="(\/(?:js|css)\/[a-z0-9-]+\.(?:js|css))"/g, `$1="$2?v=${VER}"`) : null;
   app.get(pg === 'index' ? ['/', '/index.html'] : ['/' + pg, '/' + pg + '.html'], (req, res) =>
     html ? res.set('Cache-Control', PROD ? 'no-cache' : 'no-store').type('html').send(html) : bad(res, 'File missing on the server.', 404));
 }
@@ -898,6 +1013,7 @@ app.use((req, res) => res.status(404).sendFile(pick('', 'index.html')));
 app.use((err, req, res, next) => {
   console.error(err);
   if (err.type === 'entity.parse.failed') return bad(res, 'Invalid request data.');
+  if (err.type === 'entity.too.large') return bad(res, 'This data is too large to send.', 413);
   bad(res, 'Something went wrong on the server. Please try again.', 500);
 });
 

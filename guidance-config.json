@@ -1,0 +1,1856 @@
+{
+ "about": "Career & City Guidance rules. Same chart + same inputs + same month + same version = same result. Weights are plain numbers; text is English (add Hindi in 'translations').",
+ "weights": {
+  "houseLord": 0.6,
+  "beneficInHouse": 0.75,
+  "maleficInHouse": -0.5,
+  "maleficInUpachaya": 0.5,
+  "jupiterAspect": 0.75,
+  "lordAspect": 0.5,
+  "exalted": 3,
+  "own": 2,
+  "friendly": 1,
+  "neutral": 0,
+  "enemy": -1,
+  "debilitated": -3,
+  "kendra": 1.5,
+  "trikona": 1.5,
+  "upachayaMalefic": 1,
+  "dusthana": -1.5,
+  "combust": -1,
+  "digbala": 1,
+  "d10Good": 1.5,
+  "d10Bad": -1.5,
+  "d10Kendra": 0.5,
+  "tenthLordLink": 2,
+  "inTenth": 1.5,
+  "d10Link": 1,
+  "mahadasha": 2.5,
+  "antardasha": 1.5,
+  "transitGood": 1,
+  "transitHard": -1,
+  "houseScale": 1,
+  "scale": 7,
+  "lagnaLord": 0.6,
+  "centerShare": 1,
+  "midScore": 55,
+  "minScore": 15,
+  "maxScore": 95
+ },
+ "phase": {
+  "studentMaxAge": 21,
+  "jobSeekerMaxAge": 25,
+  "retiredMinAge": 60,
+  "businessMargin": 1.5,
+  "homemakerMargin": 2.5
+ },
+ "city": {
+  "favourable": 1.2,
+  "challenging": -1.2,
+  "farKm": 800,
+  "angleOrb": 12,
+  "angleWeight": 1
+ },
+ "directions": {
+  "N": "Mercury",
+  "NE": "Jupiter",
+  "E": "Sun",
+  "SE": "Venus",
+  "S": "Mars",
+  "SW": "Rahu",
+  "W": "Saturn",
+  "NW": "Moon"
+ },
+ "professions": [
+  {
+   "id": "software",
+   "name": "Software and IT",
+   "planets": {
+    "Mercury": 3,
+    "Rahu": 2,
+    "Saturn": 1
+   },
+   "houses": {
+    "10": 1,
+    "3": 0.5,
+    "6": 0.5,
+    "11": 0.5
+   },
+   "d10": {
+    "Mercury": 1.5,
+    "Rahu": 1.0,
+    "Saturn": 0.5
+   },
+   "yogas": {
+    "Budhaditya": 3,
+    "Bhadra": 4
+   },
+   "keywords": [
+    "software",
+    "it",
+    "developer",
+    "programmer",
+    "computer",
+    "coding",
+    "web",
+    "app"
+   ],
+   "strengths": [
+    "Logical thinking and quick learning",
+    "Comfort with new technology"
+   ],
+   "challenges": [
+    "Long screen hours can strain health",
+    "Skills need regular updating"
+   ],
+   "steps": [
+    "Build one small project and put it on GitHub",
+    "Learn one in-demand language or tool well",
+    "Apply for internships or junior roles every week"
+   ]
+  },
+  {
+   "id": "engineering",
+   "name": "Core engineering and manufacturing",
+   "planets": {
+    "Mars": 2.5,
+    "Saturn": 2.5,
+    "Sun": 0.5
+   },
+   "houses": {
+    "10": 1,
+    "6": 0.5,
+    "3": 0.5,
+    "11": 0.3
+   },
+   "d10": {
+    "Mars": 1.25,
+    "Saturn": 1.25,
+    "Sun": 0.25
+   },
+   "yogas": {
+    "Ruchaka": 4,
+    "Sasa": 3
+   },
+   "keywords": [
+    "engineer",
+    "engineering",
+    "mechanical",
+    "manufacturing",
+    "plant",
+    "production",
+    "maintenance"
+   ],
+   "strengths": [
+    "Practical, hands-on problem solving",
+    "Patience for process and safety work"
+   ],
+   "challenges": [
+    "Shift work and site postings",
+    "Slow early growth"
+   ],
+   "steps": [
+    "Get a short certificate in safety or quality (ISO, Six Sigma basics)",
+    "List target plants and apply directly through their career pages",
+    "Keep a log of technical problems you have solved"
+   ]
+  },
+  {
+   "id": "chemical",
+   "name": "Chemical, pharma and process industries",
+   "planets": {
+    "Saturn": 2,
+    "Moon": 1.5,
+    "Venus": 1,
+    "Ketu": 1
+   },
+   "houses": {
+    "10": 1,
+    "6": 0.7,
+    "8": 0.4,
+    "11": 0.3
+   },
+   "d10": {
+    "Saturn": 1.0,
+    "Moon": 0.75,
+    "Venus": 0.5,
+    "Ketu": 0.5
+   },
+   "yogas": {
+    "Sasa": 3
+   },
+   "keywords": [
+    "chemical",
+    "pharma",
+    "process",
+    "api",
+    "petrochemical",
+    "refinery",
+    "agrochemical",
+    "plant operations",
+    "drug"
+   ],
+   "strengths": [
+    "Care with detail, quality and procedures",
+    "Steady demand in chemical and pharma hubs"
+   ],
+   "challenges": [
+    "Plant locations can be far from home",
+    "Strict documentation and audits"
+   ],
+   "steps": [
+    "Revise unit operations and safety basics for interviews",
+    "Target chemical clusters such as Dahej, Ankleshwar, Vapi and Vadodara",
+    "Learn the basics of GMP and documentation"
+   ]
+  },
+  {
+   "id": "medicine",
+   "name": "Medicine and healthcare",
+   "planets": {
+    "Sun": 1.5,
+    "Moon": 1,
+    "Mars": 1.5,
+    "Jupiter": 1.5,
+    "Ketu": 1
+   },
+   "houses": {
+    "6": 1,
+    "10": 0.8,
+    "12": 0.4,
+    "1": 0.4
+   },
+   "d10": {
+    "Sun": 0.75,
+    "Moon": 0.5,
+    "Mars": 0.75,
+    "Jupiter": 0.75,
+    "Ketu": 0.5
+   },
+   "yogas": {
+    "Gajakesari": 2
+   },
+   "keywords": [
+    "doctor",
+    "medical",
+    "nurse",
+    "health",
+    "hospital",
+    "pharmacist",
+    "physiotherapy",
+    "clinic"
+   ],
+   "strengths": [
+    "A caring nature and good stamina",
+    "Respect and stable demand"
+   ],
+   "challenges": [
+    "Long study years and night duties",
+    "Emotional strain from patient care"
+   ],
+   "steps": [
+    "Shadow a doctor or volunteer at a clinic",
+    "Plan entrance exam or skill course dates",
+    "Keep a daily study or practice routine"
+   ]
+  },
+  {
+   "id": "teaching",
+   "name": "Teaching and education",
+   "planets": {
+    "Jupiter": 3,
+    "Mercury": 1.5,
+    "Moon": 0.5
+   },
+   "houses": {
+    "5": 1,
+    "9": 0.8,
+    "4": 0.5,
+    "10": 0.5
+   },
+   "d10": {
+    "Jupiter": 1.5,
+    "Mercury": 0.75,
+    "Moon": 0.25
+   },
+   "yogas": {
+    "Hamsa": 4,
+    "Gajakesari": 3
+   },
+   "keywords": [
+    "teacher",
+    "teaching",
+    "professor",
+    "lecturer",
+    "tutor",
+    "education",
+    "coaching",
+    "trainer"
+   ],
+   "strengths": [
+    "Clear explaining and patience",
+    "Respect and steady work"
+   ],
+   "challenges": [
+    "Slower salary growth in the early years",
+    "Needs constant preparation"
+   ],
+   "steps": [
+    "Teach a topic you know to a small group or online",
+    "Complete a teaching qualification or certificate",
+    "Build notes and examples you can reuse"
+   ]
+  },
+  {
+   "id": "law",
+   "name": "Law and judiciary",
+   "planets": {
+    "Jupiter": 2.5,
+    "Saturn": 1.5,
+    "Sun": 1,
+    "Mercury": 1
+   },
+   "houses": {
+    "9": 1,
+    "6": 0.8,
+    "7": 0.5,
+    "10": 0.5
+   },
+   "d10": {
+    "Jupiter": 1.25,
+    "Saturn": 0.75,
+    "Sun": 0.5,
+    "Mercury": 0.5
+   },
+   "yogas": {
+    "Hamsa": 2
+   },
+   "keywords": [
+    "law",
+    "lawyer",
+    "advocate",
+    "legal",
+    "judge",
+    "judiciary",
+    "compliance"
+   ],
+   "strengths": [
+    "Strong sense of fairness",
+    "Good reasoning and memory"
+   ],
+   "challenges": [
+    "Slow start in practice",
+    "Heavy reading and long hearings"
+   ],
+   "steps": [
+    "Read one judgment or case summary a day",
+    "Intern with a senior advocate or legal team",
+    "Prepare for judiciary or corporate law exams if interested"
+   ]
+  },
+  {
+   "id": "government",
+   "name": "Government and administration",
+   "planets": {
+    "Sun": 3,
+    "Saturn": 1,
+    "Jupiter": 1,
+    "Mars": 0.5
+   },
+   "houses": {
+    "10": 1,
+    "6": 0.5,
+    "9": 0.5,
+    "1": 0.5
+   },
+   "d10": {
+    "Sun": 1.5,
+    "Saturn": 0.5,
+    "Jupiter": 0.5,
+    "Mars": 0.25
+   },
+   "yogas": {
+    "Raja": 3
+   },
+   "keywords": [
+    "government",
+    "administration",
+    "civil services",
+    "upsc",
+    "ias",
+    "officer",
+    "psc",
+    "public sector",
+    "psu"
+   ],
+   "strengths": [
+    "Leadership and sense of duty",
+    "Stability and respect"
+   ],
+   "challenges": [
+    "Competitive exams need long preparation",
+    "Transfers and rules can limit choices"
+   ],
+   "steps": [
+    "Pick one exam and follow a fixed timetable",
+    "Read the newspaper and make short notes daily",
+    "Take a mock test every week"
+   ]
+  },
+  {
+   "id": "defence",
+   "name": "Defence, police and security",
+   "planets": {
+    "Mars": 3,
+    "Sun": 1.5,
+    "Saturn": 1
+   },
+   "houses": {
+    "6": 1,
+    "3": 0.8,
+    "10": 0.6,
+    "8": 0.3
+   },
+   "d10": {
+    "Mars": 1.5,
+    "Sun": 0.75,
+    "Saturn": 0.5
+   },
+   "yogas": {
+    "Ruchaka": 4
+   },
+   "keywords": [
+    "army",
+    "navy",
+    "air force",
+    "defence",
+    "police",
+    "security",
+    "military",
+    "cisf",
+    "crpf"
+   ],
+   "strengths": [
+    "Courage and discipline",
+    "Physical fitness"
+   ],
+   "challenges": [
+    "Strict routine and postings",
+    "Risky field duties"
+   ],
+   "steps": [
+    "Train for running and strength every day",
+    "Track recruitment notices and age limits",
+    "Practise for written and interview rounds"
+   ]
+  },
+  {
+   "id": "finance",
+   "name": "Banking, finance and accounts",
+   "planets": {
+    "Mercury": 2,
+    "Jupiter": 2,
+    "Venus": 1
+   },
+   "houses": {
+    "2": 1,
+    "11": 1,
+    "10": 0.5,
+    "5": 0.3
+   },
+   "d10": {
+    "Mercury": 1.0,
+    "Jupiter": 1.0,
+    "Venus": 0.5
+   },
+   "yogas": {
+    "Dhana": 4,
+    "Gajakesari": 2
+   },
+   "keywords": [
+    "bank",
+    "banking",
+    "finance",
+    "accounts",
+    "accountant",
+    "ca",
+    "chartered",
+    "audit",
+    "tax",
+    "insurance",
+    "investment"
+   ],
+   "strengths": [
+    "Comfort with numbers",
+    "Trustworthy and organised"
+   ],
+   "challenges": [
+    "Targets and deadlines",
+    "Errors can be costly"
+   ],
+   "steps": [
+    "Learn Excel well, including formulas and pivot tables",
+    "Prepare for bank exams or a finance certificate",
+    "Track your own budget to practise"
+   ]
+  },
+  {
+   "id": "business",
+   "name": "Business and trading",
+   "planets": {
+    "Mercury": 2.5,
+    "Venus": 1,
+    "Rahu": 1,
+    "Jupiter": 0.5
+   },
+   "houses": {
+    "7": 1,
+    "11": 1,
+    "3": 0.7,
+    "10": 0.5,
+    "2": 0.4
+   },
+   "d10": {
+    "Mercury": 1.25,
+    "Venus": 0.5,
+    "Rahu": 0.5,
+    "Jupiter": 0.25
+   },
+   "yogas": {
+    "Dhana": 3,
+    "Raja": 2
+   },
+   "keywords": [
+    "business",
+    "trading",
+    "trader",
+    "shop",
+    "dealer",
+    "distributor",
+    "merchant",
+    "wholesale",
+    "retail"
+   ],
+   "strengths": [
+    "Good with people and deals",
+    "Can spot opportunities"
+   ],
+   "challenges": [
+    "Income can be irregular",
+    "Needs careful money management"
+   ],
+   "steps": [
+    "Start small with low stock and test demand",
+    "Keep simple daily accounts from day one",
+    "Learn GST and basic business registration"
+   ]
+  },
+  {
+   "id": "startup",
+   "name": "Entrepreneurship and startups",
+   "planets": {
+    "Rahu": 2,
+    "Mars": 1.5,
+    "Sun": 1.5,
+    "Mercury": 1
+   },
+   "houses": {
+    "1": 0.8,
+    "3": 0.8,
+    "7": 0.8,
+    "10": 0.8,
+    "11": 0.6
+   },
+   "d10": {
+    "Rahu": 1.0,
+    "Mars": 0.75,
+    "Sun": 0.75,
+    "Mercury": 0.5
+   },
+   "yogas": {
+    "Raja": 3,
+    "Ruchaka": 2
+   },
+   "keywords": [
+    "startup",
+    "entrepreneur",
+    "founder",
+    "own company",
+    "self-employed",
+    "freelance"
+   ],
+   "strengths": [
+    "Initiative and risk-taking",
+    "Can lead a team"
+   ],
+   "challenges": [
+    "Uncertain income at first",
+    "Stress from many roles at once"
+   ],
+   "steps": [
+    "Solve one real problem for 10 paying customers first",
+    "Keep a job or savings for 6 to 12 months of expenses",
+    "Find a mentor who has built a business"
+   ]
+  },
+  {
+   "id": "sales",
+   "name": "Sales and marketing",
+   "planets": {
+    "Mercury": 2,
+    "Venus": 1.5,
+    "Moon": 1,
+    "Rahu": 1
+   },
+   "houses": {
+    "3": 1,
+    "7": 0.8,
+    "11": 0.8,
+    "10": 0.4
+   },
+   "d10": {
+    "Mercury": 1.0,
+    "Venus": 0.75,
+    "Moon": 0.5,
+    "Rahu": 0.5
+   },
+   "yogas": {
+    "Budhaditya": 2
+   },
+   "keywords": [
+    "sales",
+    "marketing",
+    "business development",
+    "advertising",
+    "brand",
+    "digital marketing",
+    "seo"
+   ],
+   "strengths": [
+    "Persuasive communication",
+    "Energy for meeting people"
+   ],
+   "challenges": [
+    "Monthly targets",
+    "Frequent travel"
+   ],
+   "steps": [
+    "Practise a 2-minute pitch for any product",
+    "Learn digital marketing basics",
+    "Track calls and results in a simple sheet"
+   ]
+  },
+  {
+   "id": "media",
+   "name": "Media, writing and journalism",
+   "planets": {
+    "Mercury": 3,
+    "Moon": 1,
+    "Rahu": 1,
+    "Venus": 0.5
+   },
+   "houses": {
+    "3": 1,
+    "5": 0.6,
+    "10": 0.5,
+    "9": 0.3
+   },
+   "d10": {
+    "Mercury": 1.5,
+    "Moon": 0.5,
+    "Rahu": 0.5,
+    "Venus": 0.25
+   },
+   "yogas": {
+    "Budhaditya": 3,
+    "Bhadra": 2
+   },
+   "keywords": [
+    "media",
+    "writer",
+    "writing",
+    "journalist",
+    "journalism",
+    "content",
+    "editor",
+    "blogger",
+    "youtube",
+    "news"
+   ],
+   "strengths": [
+    "Way with words",
+    "Curious about people and events"
+   ],
+   "challenges": [
+    "Uncertain pay early on",
+    "Deadlines and public criticism"
+   ],
+   "steps": [
+    "Write or record something every day",
+    "Build a portfolio of your 10 best pieces",
+    "Pitch to one publication or channel a week"
+   ]
+  },
+  {
+   "id": "arts",
+   "name": "Arts, design and entertainment",
+   "planets": {
+    "Venus": 3,
+    "Moon": 1.5,
+    "Rahu": 1,
+    "Mercury": 0.5
+   },
+   "houses": {
+    "5": 1,
+    "3": 0.6,
+    "10": 0.5,
+    "12": 0.3
+   },
+   "d10": {
+    "Venus": 1.5,
+    "Moon": 0.75,
+    "Rahu": 0.5,
+    "Mercury": 0.25
+   },
+   "yogas": {
+    "Malavya": 4
+   },
+   "keywords": [
+    "design",
+    "designer",
+    "artist",
+    "art",
+    "music",
+    "film",
+    "actor",
+    "animation",
+    "photography",
+    "graphic"
+   ],
+   "strengths": [
+    "Creativity and taste",
+    "Can express ideas visually"
+   ],
+   "challenges": [
+    "Irregular income",
+    "Competition for attention"
+   ],
+   "steps": [
+    "Make one small creative piece every week",
+    "Put your work online with a clear portfolio",
+    "Learn the main software used in your art"
+   ]
+  },
+  {
+   "id": "hospitality",
+   "name": "Hospitality, food and tourism",
+   "planets": {
+    "Venus": 2,
+    "Moon": 2,
+    "Jupiter": 0.5
+   },
+   "houses": {
+    "4": 0.6,
+    "7": 0.6,
+    "12": 0.6,
+    "11": 0.4,
+    "10": 0.4
+   },
+   "d10": {
+    "Venus": 1.0,
+    "Moon": 1.0,
+    "Jupiter": 0.25
+   },
+   "yogas": {
+    "Malavya": 2
+   },
+   "keywords": [
+    "hotel",
+    "hospitality",
+    "chef",
+    "restaurant",
+    "food",
+    "tourism",
+    "travel agent",
+    "catering",
+    "airline crew"
+   ],
+   "strengths": [
+    "Warm with guests",
+    "Enjoys food, travel and service"
+   ],
+   "challenges": [
+    "Long hours on holidays and weekends",
+    "Physically tiring"
+   ],
+   "steps": [
+    "Take a short hospitality or food safety course",
+    "Work part-time to gain experience",
+    "Learn one foreign language basics"
+   ]
+  },
+  {
+   "id": "research",
+   "name": "Research and science",
+   "planets": {
+    "Ketu": 2,
+    "Saturn": 1.5,
+    "Mercury": 1.5,
+    "Jupiter": 1
+   },
+   "houses": {
+    "8": 1,
+    "12": 0.6,
+    "5": 0.6,
+    "9": 0.5
+   },
+   "d10": {
+    "Ketu": 1.0,
+    "Saturn": 0.75,
+    "Mercury": 0.75,
+    "Jupiter": 0.5
+   },
+   "yogas": {
+    "Hamsa": 2
+   },
+   "keywords": [
+    "research",
+    "scientist",
+    "phd",
+    "lab",
+    "r&d",
+    "science",
+    "analyst"
+   ],
+   "strengths": [
+    "Deep focus",
+    "Patience with detail"
+   ],
+   "challenges": [
+    "Long years before recognition",
+    "Funding and positions are limited"
+   ],
+   "steps": [
+    "Read one research paper a week in your area",
+    "Contact professors or labs for projects",
+    "Learn one data or lab tool properly"
+   ]
+  },
+  {
+   "id": "realestate",
+   "name": "Agriculture, land and real estate",
+   "planets": {
+    "Mars": 1.5,
+    "Saturn": 1.5,
+    "Moon": 1,
+    "Venus": 1
+   },
+   "houses": {
+    "4": 1,
+    "10": 0.5,
+    "11": 0.5,
+    "2": 0.3
+   },
+   "d10": {
+    "Mars": 0.75,
+    "Saturn": 0.75,
+    "Moon": 0.5,
+    "Venus": 0.5
+   },
+   "yogas": {
+    "Ruchaka": 2
+   },
+   "keywords": [
+    "agriculture",
+    "farming",
+    "farmer",
+    "real estate",
+    "property",
+    "land",
+    "dairy"
+   ],
+   "strengths": [
+    "Practical sense of land and value",
+    "Patience with long cycles"
+   ],
+   "challenges": [
+    "Weather and market risks",
+    "Large money needed upfront"
+   ],
+   "steps": [
+    "Learn government schemes for farming or property",
+    "Start with a small, well-researched deal",
+    "Keep all papers verified and recorded"
+   ]
+  },
+  {
+   "id": "construction",
+   "name": "Construction and infrastructure",
+   "planets": {
+    "Mars": 2.5,
+    "Saturn": 2.5
+   },
+   "houses": {
+    "4": 0.8,
+    "10": 1,
+    "6": 0.4,
+    "11": 0.3
+   },
+   "d10": {
+    "Mars": 1.25,
+    "Saturn": 1.25
+   },
+   "yogas": {
+    "Ruchaka": 3,
+    "Sasa": 3
+   },
+   "keywords": [
+    "civil",
+    "construction",
+    "infrastructure",
+    "site engineer",
+    "architect",
+    "contractor",
+    "builder"
+   ],
+   "strengths": [
+    "Hard-working and practical",
+    "Comfort with site work"
+   ],
+   "challenges": [
+    "Outdoor work and travel",
+    "Project delays"
+   ],
+   "steps": [
+    "Learn AutoCAD or project planning tools",
+    "Work under an experienced site engineer",
+    "Learn basic safety and quantity estimation"
+   ]
+  },
+  {
+   "id": "logistics",
+   "name": "Transport, logistics and aviation",
+   "planets": {
+    "Rahu": 1.5,
+    "Saturn": 1.5,
+    "Moon": 1,
+    "Mercury": 1
+   },
+   "houses": {
+    "3": 1,
+    "9": 0.6,
+    "12": 0.5,
+    "10": 0.5,
+    "7": 0.3
+   },
+   "d10": {
+    "Rahu": 0.75,
+    "Saturn": 0.75,
+    "Moon": 0.5,
+    "Mercury": 0.5
+   },
+   "yogas": {},
+   "keywords": [
+    "logistics",
+    "transport",
+    "supply chain",
+    "shipping",
+    "aviation",
+    "pilot",
+    "driver",
+    "warehouse"
+   ],
+   "strengths": [
+    "Organised and good at planning",
+    "Comfort with travel"
+   ],
+   "challenges": [
+    "Irregular hours",
+    "Pressure of deadlines"
+   ],
+   "steps": [
+    "Learn supply chain basics (online course)",
+    "Understand inventory and ERP tools",
+    "Gain one certificate in logistics or aviation"
+   ]
+  },
+  {
+   "id": "foreign",
+   "name": "Foreign jobs and international work",
+   "planets": {
+    "Rahu": 2.5,
+    "Moon": 1,
+    "Saturn": 1,
+    "Ketu": 0.5
+   },
+   "houses": {
+    "12": 1,
+    "9": 0.8,
+    "7": 0.5,
+    "3": 0.4,
+    "10": 0.4
+   },
+   "d10": {
+    "Rahu": 1.25,
+    "Moon": 0.5,
+    "Saturn": 0.5,
+    "Ketu": 0.25
+   },
+   "yogas": {},
+   "keywords": [
+    "abroad",
+    "foreign",
+    "overseas",
+    "international",
+    "export",
+    "import",
+    "gulf",
+    "nri"
+   ],
+   "strengths": [
+    "Adapts to new places",
+    "Wider opportunities"
+   ],
+   "challenges": [
+    "Distance from family",
+    "Visa and paperwork delays"
+   ],
+   "steps": [
+    "Improve spoken English or the country's language",
+    "Keep your passport and documents ready",
+    "Apply through trusted, registered agencies only"
+   ]
+  },
+  {
+   "id": "social",
+   "name": "Social work and NGO",
+   "planets": {
+    "Saturn": 1.5,
+    "Jupiter": 2,
+    "Moon": 1,
+    "Ketu": 1
+   },
+   "houses": {
+    "6": 0.8,
+    "11": 0.6,
+    "12": 0.6,
+    "9": 0.5
+   },
+   "d10": {
+    "Saturn": 0.75,
+    "Jupiter": 1.0,
+    "Moon": 0.5,
+    "Ketu": 0.5
+   },
+   "yogas": {
+    "Gajakesari": 2
+   },
+   "keywords": [
+    "ngo",
+    "social work",
+    "social worker",
+    "charity",
+    "community",
+    "volunteer",
+    "welfare"
+   ],
+   "strengths": [
+    "Compassion and patience",
+    "Purpose-driven work"
+   ],
+   "challenges": [
+    "Modest pay",
+    "Emotional load"
+   ],
+   "steps": [
+    "Volunteer with one local NGO for a month",
+    "Learn project reporting and fundraising basics",
+    "Build contacts in your district"
+   ]
+  },
+  {
+   "id": "spiritual",
+   "name": "Spiritual guidance and astrology",
+   "planets": {
+    "Jupiter": 2.5,
+    "Ketu": 2,
+    "Moon": 1,
+    "Saturn": 0.5
+   },
+   "houses": {
+    "9": 1,
+    "12": 0.8,
+    "8": 0.6,
+    "5": 0.5
+   },
+   "d10": {
+    "Jupiter": 1.25,
+    "Ketu": 1.0,
+    "Moon": 0.5,
+    "Saturn": 0.25
+   },
+   "yogas": {
+    "Hamsa": 3,
+    "Gajakesari": 2
+   },
+   "keywords": [
+    "astrology",
+    "astrologer",
+    "priest",
+    "pandit",
+    "spiritual",
+    "yoga teacher",
+    "meditation",
+    "vastu"
+   ],
+   "strengths": [
+    "Intuition and calm",
+    "People seek your advice"
+   ],
+   "challenges": [
+    "Income builds slowly",
+    "Needs deep study"
+   ],
+   "steps": [
+    "Study one classical text regularly",
+    "Practise on charts of family and friends with consent",
+    "Join this app as an astrologer when ready"
+   ]
+  },
+  {
+   "id": "fashion",
+   "name": "Fashion, beauty and lifestyle",
+   "planets": {
+    "Venus": 3,
+    "Moon": 1,
+    "Mercury": 1
+   },
+   "houses": {
+    "1": 0.5,
+    "2": 0.5,
+    "5": 0.6,
+    "7": 0.6,
+    "10": 0.5
+   },
+   "d10": {
+    "Venus": 1.5,
+    "Moon": 0.5,
+    "Mercury": 0.5
+   },
+   "yogas": {
+    "Malavya": 3
+   },
+   "keywords": [
+    "fashion",
+    "beauty",
+    "salon",
+    "cosmetics",
+    "makeup",
+    "stylist",
+    "boutique",
+    "jewellery"
+   ],
+   "strengths": [
+    "Good taste and style",
+    "Comfort with clients"
+   ],
+   "challenges": [
+    "Trends change quickly",
+    "Competition"
+   ],
+   "steps": [
+    "Take a short professional course",
+    "Build an Instagram portfolio",
+    "Start with a few loyal clients"
+   ]
+  },
+  {
+   "id": "sports",
+   "name": "Sports and fitness",
+   "planets": {
+    "Mars": 3,
+    "Sun": 1.5,
+    "Saturn": 0.5
+   },
+   "houses": {
+    "1": 0.8,
+    "3": 1,
+    "5": 0.6,
+    "6": 0.6
+   },
+   "d10": {
+    "Mars": 1.5,
+    "Sun": 0.75,
+    "Saturn": 0.25
+   },
+   "yogas": {
+    "Ruchaka": 4
+   },
+   "keywords": [
+    "sports",
+    "athlete",
+    "fitness",
+    "gym",
+    "coach",
+    "trainer",
+    "cricket",
+    "yoga"
+   ],
+   "strengths": [
+    "Energy and drive",
+    "Competitive spirit"
+   ],
+   "challenges": [
+    "Injuries",
+    "Short peak years"
+   ],
+   "steps": [
+    "Train with a qualified coach",
+    "Get a fitness or coaching certificate",
+    "Plan a second skill for later years"
+   ]
+  },
+  {
+   "id": "management",
+   "name": "Management and human resources",
+   "planets": {
+    "Sun": 1.5,
+    "Jupiter": 1.5,
+    "Saturn": 1.5,
+    "Mercury": 1
+   },
+   "houses": {
+    "10": 1,
+    "6": 0.6,
+    "7": 0.5,
+    "11": 0.5
+   },
+   "d10": {
+    "Sun": 0.75,
+    "Jupiter": 0.75,
+    "Saturn": 0.75,
+    "Mercury": 0.5
+   },
+   "yogas": {
+    "Raja": 2
+   },
+   "keywords": [
+    "manager",
+    "management",
+    "hr",
+    "human resources",
+    "operations",
+    "mba",
+    "team lead",
+    "administration"
+   ],
+   "strengths": [
+    "Can organise people and work",
+    "Sense of responsibility"
+   ],
+   "challenges": [
+    "Pressure from both seniors and juniors",
+    "Long meetings"
+   ],
+   "steps": [
+    "Lead one small project at work or college",
+    "Learn people skills: feedback and planning",
+    "Consider an MBA or management certificate"
+   ]
+  },
+  {
+   "id": "data",
+   "name": "Data, analytics and AI",
+   "planets": {
+    "Mercury": 2.5,
+    "Rahu": 2,
+    "Saturn": 1,
+    "Ketu": 1
+   },
+   "houses": {
+    "3": 0.6,
+    "6": 0.6,
+    "10": 0.8,
+    "11": 0.6,
+    "8": 0.3
+   },
+   "d10": {
+    "Mercury": 1.25,
+    "Rahu": 1.0,
+    "Saturn": 0.5,
+    "Ketu": 0.5
+   },
+   "yogas": {
+    "Bhadra": 3,
+    "Budhaditya": 2
+   },
+   "keywords": [
+    "data",
+    "analytics",
+    "ai",
+    "machine learning",
+    "data science",
+    "statistics",
+    "business analyst"
+   ],
+   "strengths": [
+    "Pattern-finding mind",
+    "High demand"
+   ],
+   "challenges": [
+    "Fast-changing tools",
+    "Needs maths and coding"
+   ],
+   "steps": [
+    "Learn SQL and Python basics",
+    "Do 2 public projects on real datasets",
+    "Practise explaining results in simple words"
+   ]
+  },
+  {
+   "id": "electrical",
+   "name": "Electrical and electronics",
+   "planets": {
+    "Rahu": 2,
+    "Mars": 1.5,
+    "Mercury": 1.5,
+    "Saturn": 1
+   },
+   "houses": {
+    "3": 0.6,
+    "10": 1,
+    "6": 0.5,
+    "11": 0.4
+   },
+   "d10": {
+    "Rahu": 1.0,
+    "Mars": 0.75,
+    "Mercury": 0.75,
+    "Saturn": 0.5
+   },
+   "yogas": {},
+   "keywords": [
+    "electrical",
+    "electronics",
+    "electrician",
+    "telecom",
+    "embedded",
+    "hardware",
+    "power"
+   ],
+   "strengths": [
+    "Technical skill",
+    "Wide range of industries"
+   ],
+   "challenges": [
+    "Safety risks",
+    "Site and shift work"
+   ],
+   "steps": [
+    "Practise circuits or embedded projects at home",
+    "Get a licence or certificate where required",
+    "Apply to power, telecom and electronics firms"
+   ]
+  }
+ ],
+ "remedies": {
+  "Sun": {
+   "area": "confidence, recognition and relations with seniors",
+   "today": [
+    "Wake up before sunrise and spend a few minutes in morning sunlight",
+    "Speak respectfully to your father and seniors today"
+   ],
+   "habit": "Keep a fixed wake-up time every day",
+   "mantra": "Om Suryaya Namah, 11 times in the morning",
+   "daan": "Donate wheat or jaggery on Sunday",
+   "fast": "Sunday (optional)",
+   "long": [
+    "Take on a small leadership role at work or college",
+    "Build a clear routine and keep your promises"
+   ]
+  },
+  "Moon": {
+   "area": "peace of mind, emotions and public dealings",
+   "today": [
+    "Drink enough water and sleep on time tonight",
+    "Call your mother or an elder and listen to them"
+   ],
+   "habit": "Ten minutes of slow breathing or meditation before sleep",
+   "mantra": "Om Chandraya Namah, 11 times in the evening",
+   "daan": "Donate rice or milk on Monday",
+   "fast": "Monday (optional)",
+   "long": [
+    "Choose work and a home that feel calm and stable",
+    "Keep a journal to manage stress"
+   ]
+  },
+  "Mars": {
+   "area": "energy, courage and technical work",
+   "today": [
+    "Do 20 minutes of exercise",
+    "Pause before reacting when you feel angry"
+   ],
+   "habit": "Daily physical activity",
+   "mantra": "Om Angarakaya Namah, 21 times",
+   "daan": "Donate red lentils (masoor dal) on Tuesday",
+   "fast": "Tuesday (optional)",
+   "long": [
+    "Build a practical, hands-on skill",
+    "Channel energy into sports or project work"
+   ]
+  },
+  "Mercury": {
+   "area": "communication, learning and business skills",
+   "today": [
+    "Read or learn something new for 20 minutes",
+    "Write down your tasks and finish the top three"
+   ],
+   "habit": "Daily reading and note-making",
+   "mantra": "Om Budhaya Namah, 21 times",
+   "daan": "Donate green moong dal on Wednesday",
+   "fast": "Wednesday (optional)",
+   "long": [
+    "Improve communication: speaking, writing and presenting",
+    "Learn one analytical or digital skill properly"
+   ]
+  },
+  "Jupiter": {
+   "area": "growth, guidance and finances",
+   "today": [
+    "Thank a teacher or mentor",
+    "Plan your savings for this month"
+   ],
+   "habit": "Read a few pages of a good book or scripture daily",
+   "mantra": "Om Gurave Namah, 21 times",
+   "daan": "Donate chana dal or turmeric on Thursday",
+   "fast": "Thursday (optional)",
+   "long": [
+    "Find a mentor in your field",
+    "Keep learning and teach what you learn"
+   ]
+  },
+  "Venus": {
+   "area": "comfort, creativity and partnerships",
+   "today": [
+    "Keep your room and desk clean and pleasant",
+    "Be kind and polite in every conversation"
+   ],
+   "habit": "Spend time on music, art or a creative hobby",
+   "mantra": "Om Shukraya Namah, 21 times",
+   "daan": "Donate curd, rice or white sweets on Friday",
+   "fast": "Friday (optional)",
+   "long": [
+    "Work on presentation, design or client skills",
+    "Choose partnerships carefully and in writing"
+   ]
+  },
+  "Saturn": {
+   "area": "discipline, career stability and workload",
+   "today": [
+    "Finish one pending task you have been avoiding",
+    "Help an elderly person or a worker"
+   ],
+   "habit": "Keep a fixed daily work routine and be on time",
+   "mantra": "Om Shanaischaraya Namah, 108 times on Saturday",
+   "daan": "Donate black sesame or mustard oil on Saturday",
+   "fast": "Saturday (optional)",
+   "long": [
+    "Build steady, long-term skills instead of shortcuts",
+    "Keep patience: growth comes step by step"
+   ]
+  },
+  "Rahu": {
+   "area": "ambition, sudden changes and foreign links",
+   "today": [
+    "Avoid shortcuts and rushed decisions today",
+    "Limit social media and screen time"
+   ],
+   "habit": "Plan the day in the morning and review it at night",
+   "mantra": "Om Rahave Namah, 18 times",
+   "daan": "Feed stray dogs or donate a blanket on Saturday",
+   "fast": "Saturday (optional)",
+   "long": [
+    "Use ambition for learning new technology or foreign opportunities",
+    "Check facts before big decisions"
+   ]
+  },
+  "Ketu": {
+   "area": "focus, detachment and research",
+   "today": [
+    "Spend 10 minutes in silence or prayer",
+    "Finish one task with full attention"
+   ],
+   "habit": "Daily meditation",
+   "mantra": "Om Ketave Namah, 18 times",
+   "daan": "Donate a blanket or feed dogs on Tuesday",
+   "fast": "Tuesday (optional)",
+   "long": [
+    "Go deep in one specialised skill",
+    "Balance detachment with clear goals"
+   ]
+  }
+ },
+ "cities": [
+  [
+   "New Delhi",
+   "Delhi",
+   28.636,
+   77.224
+  ],
+  [
+   "Mumbai",
+   "Maharashtra",
+   19.073,
+   72.883
+  ],
+  [
+   "Bengaluru",
+   "Karnataka",
+   12.972,
+   77.594
+  ],
+  [
+   "Hyderabad",
+   "Telangana",
+   17.384,
+   78.456
+  ],
+  [
+   "Chennai",
+   "Tamil Nadu",
+   13.088,
+   80.278
+  ],
+  [
+   "Kolkata",
+   "West Bengal",
+   22.541,
+   88.338
+  ],
+  [
+   "Pune",
+   "Maharashtra",
+   18.52,
+   73.855
+  ],
+  [
+   "Ahmedabad",
+   "Gujarat",
+   23.026,
+   72.587
+  ],
+  [
+   "Jaipur",
+   "Rajasthan",
+   27,
+   76
+  ],
+  [
+   "Lucknow",
+   "Uttar Pradesh",
+   26.839,
+   80.923
+  ],
+  [
+   "Kanpur",
+   "Uttar Pradesh",
+   26.465,
+   80.35
+  ],
+  [
+   "Noida",
+   "Uttar Pradesh",
+   28.58,
+   77.33
+  ],
+  [
+   "Gurgaon",
+   "Haryana",
+   28.439,
+   77.006
+  ],
+  [
+   "Ghaziabad",
+   "Uttar Pradesh",
+   28.665,
+   77.439
+  ],
+  [
+   "Chandigarh",
+   "Chandigarh",
+   30.736,
+   76.788
+  ],
+  [
+   "Indore",
+   "Madhya Pradesh",
+   22.667,
+   75.75
+  ],
+  [
+   "Bhopal",
+   "Madhya Pradesh",
+   23.255,
+   77.403
+  ],
+  [
+   "Nagpur",
+   "Maharashtra",
+   21.146,
+   79.085
+  ],
+  [
+   "Surat",
+   "Gujarat",
+   21.178,
+   72.812
+  ],
+  [
+   "Vadodara",
+   "Gujarat",
+   22.299,
+   73.208
+  ],
+  [
+   "Rajkot",
+   "Gujarat",
+   22.333,
+   70.833
+  ],
+  [
+   "Bharuch",
+   "Gujarat",
+   21.695,
+   72.981
+  ],
+  [
+   "Ankleshwar",
+   "Gujarat",
+   21.632,
+   72.99
+  ],
+  [
+   "Vapi",
+   "Gujarat",
+   20.372,
+   72.905
+  ],
+  [
+   "Patna",
+   "Bihar",
+   25.417,
+   85.167
+  ],
+  [
+   "Ranchi",
+   "Jharkhand",
+   23.343,
+   85.309
+  ],
+  [
+   "Bhubaneshwar",
+   "Odisha",
+   20.272,
+   85.834
+  ],
+  [
+   "Visakhapatnam",
+   "Andhra Pradesh",
+   17.68,
+   83.202
+  ],
+  [
+   "Vijayawada",
+   "Andhra Pradesh",
+   16.507,
+   80.647
+  ],
+  [
+   "Coimbatore",
+   "Tamil Nadu",
+   10.8,
+   77.09
+  ],
+  [
+   "Cochin",
+   "Kerala",
+   9.94,
+   76.26
+  ],
+  [
+   "Thiruvananthapuram",
+   "Kerala",
+   8.604,
+   76.986
+  ],
+  [
+   "Mysuru",
+   "Karnataka",
+   12.23,
+   76.42
+  ],
+  [
+   "Mangaluru",
+   "Karnataka",
+   12.917,
+   74.856
+  ],
+  [
+   "Panaji",
+   "Goa",
+   15.496,
+   73.826
+  ],
+  [
+   "Nashik",
+   "Maharashtra",
+   19.997,
+   73.791
+  ],
+  [
+   "Thane",
+   "Maharashtra",
+   19.333,
+   73.25
+  ],
+  [
+   "Navi Mumbai",
+   "Maharashtra",
+   19.037,
+   73.016
+  ],
+  [
+   "Raipur",
+   "Chhattisgarh",
+   21.256,
+   81.69
+  ],
+  [
+   "Dehradun",
+   "Uttarakhand",
+   30.33,
+   78.06
+  ],
+  [
+   "Varanasi",
+   "Uttar Pradesh",
+   25.317,
+   83.01
+  ],
+  [
+   "Prayagraj (Allahabad)",
+   "Uttar Pradesh",
+   25.42,
+   81.884
+  ],
+  [
+   "Agra",
+   "Uttar Pradesh",
+   27.183,
+   78.017
+  ],
+  [
+   "Meerut",
+   "Uttar Pradesh",
+   28.917,
+   77.683
+  ],
+  [
+   "Amritsar",
+   "Punjab",
+   31.67,
+   74.84
+  ],
+  [
+   "Ludhiana",
+   "Punjab",
+   30.912,
+   75.854
+  ],
+  [
+   "Jammu",
+   "Jammu and Kashmir",
+   32.75,
+   74.833
+  ],
+  [
+   "Guwahati",
+   "Assam",
+   26.184,
+   91.746
+  ],
+  [
+   "Jamshedpur",
+   "Jharkhand",
+   22.803,
+   86.185
+  ],
+  [
+   "Madurai",
+   "Tamil Nadu",
+   9.89,
+   78.03
+  ],
+  [
+   "Udaipur",
+   "Rajasthan",
+   24.33,
+   73.77
+  ],
+  [
+   "Jodhpur",
+   "Rajasthan",
+   26.75,
+   72.75
+  ],
+  [
+   "Gwalior",
+   "Madhya Pradesh",
+   26.23,
+   78.173
+  ],
+  [
+   "Jabalpur",
+   "Madhya Pradesh",
+   23.16,
+   79.95
+  ],
+  [
+   "Gorakhpur",
+   "Uttar Pradesh",
+   26.917,
+   83.25
+  ],
+  [
+   "Dhanbad",
+   "Jharkhand",
+   23.802,
+   86.443
+  ],
+  [
+   "Siliguri",
+   "West Bengal",
+   26.71,
+   88.429
+  ],
+  [
+   "Aurangabad",
+   "Maharashtra",
+   19.885,
+   75.34
+  ],
+  [
+   "Kota",
+   "Rajasthan",
+   25.175,
+   75.844
+  ],
+  [
+   "Hubballi",
+   "Karnataka",
+   15.348,
+   75.134
+  ]
+ ],
+ "translations": {}
+}

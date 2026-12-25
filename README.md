@@ -143,3 +143,20 @@ Without `DATABASE_URL` in `.env`, your computer uses a local file database (`dat
 - **Rahu and Ketu** use the **true (osculating) lunar node** by default, worked out from the Moon's actual orbit. Users can switch to the **mean node** in the kundli form ("Rahu and Ketu"). The two can differ by up to about 1.5°, so a birth near a sign boundary can show Rahu in neighbouring signs depending on the setting. The report's Birth details table says which one was used.
 - **Birth place:** pick a State to list its cities and towns; picking one fills latitude and longitude. Places outside the list can still be typed with their own coordinates.
 - **City data:** `public/js/places.js` is the India part of the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database), used under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the credit in the file header and on the kundli form if you change it.
+
+## Career & City Guidance (paused)
+
+**This section is switched off for now.** Its code and saved data are kept. To show it again, change `guidance: false` to `guidance: true` in `window.JK_FEATURES` at the top of `public/js/common.js`.
+
+A section at the end of **My kundli** ("Career & City" tab). It reuses the chart that `public/js/calc.js` already calculates.
+
+- **Engine:** `public/js/guidance-engine.js`. It uses fixed rules only, with no random numbers and no AI. The same chart, month, inputs and rules version always give the same result. Transits are read on the 1st of each month (IST).
+- **Rules:** `guidance-config.json` holds professions, weights, score range, city list, directions and remedies. The admin can edit them under **Admin → Guidance rules**. Each save gets a new version number, and user results recalculate on their next view. **Reset to defaults** reloads this file.
+- **Score:** the "Astrological match score" (15–95%) shows how far a profession sits above or below the chart's own average over all professions. It is not a chance of success.
+- **Saved data:** the `guidance` table keeps the user's confirmed details and result, plus a fingerprint. Results recalculate only when one of these changes: birth details, node setting, birth-time accuracy, city, field, experience, antardasha, month, rules version or engine version.
+- **Privacy:** results are visible only to the user. An astrologer sees them only when the user ticks "Share my Career & City guidance" while booking, or chooses "Share it" on a request in Requests. The admin edits rules but cannot see results. Deleting the account deletes the guidance too.
+- **Database:** the tables `guidance` and `guidance_config` and the column `requests.share_guidance` are created automatically when the server starts.
+
+## Mantra counters and readings in the daily checklist
+
+`public/js/mantras.js` reads each checklist task and decides whether it needs a counter ("Chant ... 108 times") or a dropdown reading (Hanuman Chalisa, Saraswati Vandana). Counts are saved with that day's checklist. To add a new text, add it to `READ` and its name to `parse()` in that file.

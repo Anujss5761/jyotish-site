@@ -218,8 +218,12 @@ $("f").addEventListener("submit",e=>{
   if(typeof Astronomy==="undefined")throw new Error("The astronomy library did not load. Check your connection and reload.");
   const [y,m,d]=$("d").value.split("-").map(Number),[hh,mm]=$("t").value.split(":").map(Number),la=+$("la").value,lo=+$("lo").value,tz=+$("tz").value;
   if(Math.abs(la)>90||Math.abs(lo)>180)throw new Error("Latitude must be within ±90 and longitude within ±180.");
-  o.innerHTML='<button type="button" id="dl" hidden>Download PDF report</button><p id="dlm" class="small err"></p>'+report($("n").value.trim(),$("g").value,calc(Date.UTC(y,m-1,d,hh,mm),la,lo,tz));
+  const dt=Date.UTC(y,m-1,d,hh,mm),cr=calc(dt,la,lo,tz);
+  o.innerHTML='<button type="button" id="dl" hidden>Download PDF report</button><p id="dlm" class="small err"></p>'+report($("n").value.trim(),$("g").value,cr)+(GUIDE?'<section id="career" class="cg" aria-live="polite"></section>':"");
   syncDl();todoInit2();navCur=-1;navSync();o.scrollIntoView({behavior:"smooth"});
+  // hand the finished chart to the Career & City Guidance section (guidance.js)
+  window.JK_CHART={L:cr.L,asc:cr.asc,birthUT:cr.u.getTime(),dt,lat:la,lon:lo,tz,name:$("n").value.trim(),dob:$("d").value,tob:$("t").value,place:$("p").value.trim(),state:$("st")?$("st").value:"",nd:$("nd")?$("nd").value:"true",ta:$("ta")?$("ta").value:"exact"};
+  document.dispatchEvent(new CustomEvent("jk:chart",{detail:window.JK_CHART}));
  }catch(x){o.innerHTML=`<p class="err">${esc(x.message)}</p>`}
 });
 let DLN=null,YSD=[],MSD=[],TODOI=[];
@@ -272,6 +276,7 @@ function makePdf(){
    for(const t of items){for(const ln of doc.splitTextToSize(t,CW-6)){ensure(5);doc.text(ln,M+4,y+3);y+=4.4}y+=1}}
   y+=4};
  for(const el of $("out").children){
+  if(el.id==="career")continue;
   if(el.tagName==="H2"){ensure(16);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(...IND);doc.text(clean(el.textContent),M,y+5);doc.setDrawColor(...GOLD);doc.setLineWidth(.5);doc.line(M,y+7,M+CW,y+7);y+=12}
   else if(el.classList.contains("chart")){if(!el.hidden)chart(el)}
   else if(el.classList.contains("nchart")){if(!el.hidden)nchart(el)}
@@ -307,29 +312,49 @@ function todoInit2(){
  const pv=i=>(S.days[new Date(Date.now()-i*864e5).toLocaleDateString("en-CA")]||{}).p;
  const hist=()=>Array.from({length:7},(_,i)=>{const v=pv(6-i);return `<div><small>${v===undefined?"-":v+"%"}</small><span style="height:${Math.max((v||0)*0.5,2)}px"></span><small>${new Date(Date.now()-(6-i)*864e5).toLocaleDateString("en-IN",{weekday:"short"}).slice(0,2)}</small></div>`}).join("");
  const streak=()=>{let n=0;for(let i=0;i<365;i++){if(pv(i)>=70)n++;else if(i>0)break}return n};
+ // mantra counters and dropdown readings: day.c[id] is today's count, `open` the panels shown now
+ const MT=window.JK_MANTRAS,open=new Set();day.c=day.c||{};
+ const allT=TODOI.map(x=>x[1]),info=x=>MT?MT.parse(x.t,allT):null;
+ const mcHtml=x=>{const a=info(x);if(!a)return"";const o=open.has(x.id),pid="mp-"+x.id;
+  if(a.read){const R=MT.READ[a.read];return `<div class="mc" data-mc="${x.id}"><button type="button" class="mc-b" data-mo="${x.id}" aria-expanded="${o}" aria-controls="${pid}"><span>Read ${R.name}</span><span class="mc-v" aria-hidden="true">▾</span></button><div class="mc-p" id="${pid}"${o?"":" hidden"}><div class="mc-read" translate="no" lang="hi" tabindex="0" role="region" aria-label="${R.name}">${R.parts.map(([h,t,num])=>(h?`<h4>${h}</h4>`:"")+(num?"<ol>"+t.split("\n").map(l=>`<li>${l.replace("। ","।<br>")}</li>`).join("")+"</ol>":`<p>${t.replace(/\n/g,"<br>")}</p>`)).join("")}</div>${day.done[x.id]?'<p class="ok small">Done for today</p>':`<button type="button" class="btn-s" data-mr="${x.id}">Finished reading</button>`}</div></div>`}
+  const c=Math.min(day.c[x.id]||0,a.n),full=c>=a.n,dv=MT.DEV[a.m];
+  return `<div class="mc" data-mc="${x.id}"><button type="button" class="mc-b" data-mo="${x.id}" aria-expanded="${o}" aria-controls="${pid}"><span class="mc-s">${full?"Chant complete":c?"Continue":"Start"}</span><b class="mc-n" translate="no">${c} / ${a.n}</b><span class="mc-v" aria-hidden="true">▾</span></button><div class="mc-p" id="${pid}"${o?"":" hidden"}><p class="mc-t"${dv?' translate="no" lang="sa"':""}>${dv?dv.replace(/\n/g,"<br>"):esc(a.m)}</p><button type="button" class="mc-tap" data-mt="${x.id}" aria-label="Count one chant"${full?" disabled":""}><b translate="no">${c}</b><small translate="no">/ ${a.n}</small></button><p class="small mut mc-h" role="status">${full?(a.more?"Chant complete. Tick the task when you finish the rest of it.":"Chant complete"):"Tap the circle after each chant"}</p><div class="pg"><div style="width:${c/a.n*100}%"></div></div><div class="mc-a"><button type="button" class="btn-ghost btn-s" data-mu="${x.id}"${c?"":" disabled"}>Undo one</button><button type="button" class="btn-ghost btn-s" data-mz="${x.id}"${c?"":" disabled"}>Start again</button></div></div></div>`};
+ const items=()=>[...TODOI.map((x,i)=>({id:"d"+i,t:x[1]})),...S.custom];
+ // redraw one counter without rebuilding the whole checklist
+ const mcDraw=(id,sel)=>{const x=items().find(y=>y.id===id),el=box.querySelector(`[data-mc="${id}"]`);if(!x||!el)return;el.outerHTML=mcHtml(x);const f=box.querySelector(sel);if(f&&!f.disabled)f.focus({preventScroll:true});else{const b=box.querySelector(`[data-mo="${id}"]`);if(b)b.focus({preventScroll:true})}};
+ const tick=id=>{const cb=box.querySelector(`input[data-id="${id}"]`);if(cb&&!cb.checked)cb.click()};
+ const mcClick=e=>{const b=e.target.closest&&e.target.closest("[data-mo],[data-mt],[data-mu],[data-mz],[data-mr]");if(!b)return false;const D=b.dataset,id=D.mo||D.mt||D.mu||D.mz||D.mr;
+  if(D.mo){if(open.has(id))open.delete(id);else open.add(id);const p=$("mp-"+id),o=open.has(id);p.hidden=!o;b.setAttribute("aria-expanded",String(o));return true}
+  if(D.mr){open.delete(id);tick(id);mcDraw(id,`[data-mo="${id}"]`);return true}
+  const x=items().find(y=>y.id===id),a=x&&info(x);if(!a)return true;const c=day.c[id]||0;
+  day.c[id]=D.mz?0:Math.max(0,Math.min(a.n,c+(D.mt?1:-1)));lsS(key,S);
+  const full=!!D.mt&&day.c[id]>=a.n;if(D.mt&&navigator.vibrate)try{navigator.vibrate(full?[80,60,80]:12)}catch(_){}
+  if(full&&!a.more)tick(id);
+  mcDraw(id,D.mt?`[data-mt="${id}"]`:D.mu?`[data-mu="${id}"]`:`[data-mt="${id}"]`);return true};
  const draw=()=>{
   const it=[...TODOI.map((x,i)=>({id:"d"+i,g:x[0],t:x[1],h:x[2]})),...S.custom.map(c=>({id:c.id,g:"Your own tasks",t:c.t,h:"",c:1}))],n=it.filter(x=>day.done[x.id]).length,p=it.length?Math.round(n/it.length*100):0;
   // Each day's record: percent, done/total, per-group counts, and (for recent days) the tasks ticked.
   const grp={};it.forEach(x=>{const g=grp[x.g]=grp[x.g]||[0,0];g[1]++;if(day.done[x.id])g[0]++});
   day.p=p;day.n=n;day.t=it.length;day.g=grp;day.k=it.filter(x=>day.done[x.id]).map(x=>x.t.slice(0,90));day.u=Date.now();
   const cut=new Date(Date.now()-45*864e5).toLocaleDateString("en-CA"),drop=new Date(Date.now()-730*864e5).toLocaleDateString("en-CA");
-  for(const d of Object.keys(S.days)){if(d<drop)delete S.days[d];else if(d<cut){delete S.days[d].k;delete S.days[d].done}}
+  for(const d of Object.keys(S.days)){if(d<drop)delete S.days[d];else if(d<cut){delete S.days[d].k;delete S.days[d].done;delete S.days[d].c}}
   lsS(key,S);
   const l7=Array.from({length:7},(_,i)=>pv(i)).filter(v=>v!==undefined),av=l7.length?Math.round(l7.reduce((a,b)=>a+b,0)/l7.length):0;
-  box.innerHTML=`<h2 style="margin-top:.2em">Daily remedy checklist</h2><p class="mut small">${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}. Checklist for ${esc(nm)}, saved to your account every day.</p><div class="pg"><div style="width:${p}%"></div></div><p><b>${p}% complete</b> <span class="mut">(${n} of ${it.length} done)</span></p><p class="small mut">Streak (70% or more): <b>${streak()}</b> days. Last 7 days average: <b>${av}%</b>. Days tracked: ${Object.keys(S.days).length}.</p>`+[...new Set(it.map(x=>x.g))].map(g=>`<div class="tg">${g}</div>`+it.filter(x=>x.g===g).map(x=>`<label class="ti${day.done[x.id]?" dn":""}"><input type="checkbox" data-id="${x.id}"${day.done[x.id]?" checked":""}><span>${esc(x.t)}</span>${x.h?`<i>${esc(x.h)}</i>`:""}${x.c?`<button type="button" class="rm" data-rm="${x.id}" aria-label="Remove task">×</button>`:""}</label>`).join("")).join("")+`<form class="ad"><input id="nt" placeholder="Add your own task (kept every day)" maxlength="80" aria-label="New task"><button type="submit">Add</button></form><div class="hs">${hist()}</div><p class="mut small">Last 7 days, completion per day. <button type="button" class="link" data-goto="prog">See full history</button></p><button type="button" id="rs" class="gh">Clear today’s ticks</button>`;
+  box.innerHTML=`<h2 style="margin-top:.2em">Daily remedy checklist</h2><p class="mut small">${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"})}. Checklist for ${esc(nm)}, saved to your account every day.</p><div class="pg"><div style="width:${p}%"></div></div><p><b>${p}% complete</b> <span class="mut">(${n} of ${it.length} done)</span></p><p class="small mut">Streak (70% or more): <b>${streak()}</b> days. Last 7 days average: <b>${av}%</b>. Days tracked: ${Object.keys(S.days).length}.</p>`+[...new Set(it.map(x=>x.g))].map(g=>`<div class="tg">${g}</div>`+it.filter(x=>x.g===g).map(x=>`<label class="ti${day.done[x.id]?" dn":""}"><input type="checkbox" data-id="${x.id}"${day.done[x.id]?" checked":""}><span>${esc(x.t)}</span>${x.h?`<i>${esc(x.h)}</i>`:""}${x.c?`<button type="button" class="rm" data-rm="${x.id}" aria-label="Remove task">×</button>`:""}</label>${mcHtml(x)}`).join("")).join("")+`<form class="ad"><input id="nt" placeholder="Add your own task (kept every day)" maxlength="80" aria-label="New task"><button type="submit">Add</button></form><div class="hs">${hist()}</div><p class="mut small">Last 7 days, completion per day. <button type="button" class="link" data-goto="prog">See full history</button></p><button type="button" id="rs" class="gh">Clear today’s ticks</button>`;
  };
  box.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id)return;day.done[id]=e.target.checked;draw()});
  box.addEventListener("submit",e=>{e.preventDefault();const v=$("nt").value.trim();if(v){S.custom.push({id:"c"+Date.now(),t:v});draw()}});
- box.addEventListener("click",e=>{const r=e.target.dataset&&e.target.dataset.rm;if(r){S.custom=S.custom.filter(c=>c.id!==r);Object.values(S.days).forEach(d=>delete d.done[r]);draw();return}if(e.target.id==="rs"){day.done={};draw()}});
+ box.addEventListener("click",e=>{if(mcClick(e))return;const r=e.target.dataset&&e.target.dataset.rm;if(r){S.custom=S.custom.filter(c=>c.id!==r);Object.values(S.days).forEach(d=>delete d.done[r]);draw();return}if(e.target.id==="rs"){day.done={};day.c={};draw()}});
  draw();
 }
-const PF="jk-profiles",PI=["n","g","d","t","st","p","la","lo","tz","nd"],pfAll=()=>lsG(PF)||[],pfMsg=t=>{$("pm").textContent=t},pfFill=o=>{PI.forEach(i=>{if(o[i]!==undefined&&$(i))$(i).value=o[i]});if(window.jkFillCities)jkFillCities("")};
+const PF="jk-profiles",PI=["n","g","d","t","ta","st","p","la","lo","tz","nd"],pfAll=()=>lsG(PF)||[],pfMsg=t=>{$("pm").textContent=t},pfFill=o=>{PI.forEach(i=>{if(o[i]!==undefined&&$(i))$(i).value=o[i]});if(window.jkFillCities)jkFillCities("")};
 const pfList=sel=>{const a=pfAll();$("pf").innerHTML=a.length?'<option value="">Choose a profile</option>'+a.map((x,i)=>`<option value="${i}">${esc(x.n)} (${esc(x.d)})</option>`).join(""):'<option value="">None saved yet</option>';if(sel!==undefined)$("pf").value=sel};
 $("sp").onclick=()=>{const o=Object.fromEntries(PI.map(i=>[i,$(i).value]));if(!o.n.trim()||!o.d||!o.t||!o.p.trim()||o.la===""||o.lo===""){pfMsg("Fill in name, date, time and place first.");return}const a=pfAll(),i=a.findIndex(x=>x.n.trim().toLowerCase()===o.n.trim().toLowerCase()),k=i>=0?i:a.length;a[k]=o;lsS(PF,a);lsS("jk-active",o.n.trim().toLowerCase());pfList(String(k));pfMsg("Profile saved to your account.")};
 $("pf").onchange=()=>{const x=pfAll()[$("pf").value];if(x){pfFill(x);lsS("jk-active",x.n.trim().toLowerCase());$("f").requestSubmit();pfMsg("Loaded "+x.n+".")}};
 $("dp").onclick=()=>{const i=$("pf").value;if(i===""){pfMsg("Choose a saved profile first.");return}const a=pfAll(),n=a[i].n;a.splice(i,1);lsS(PF,a);pfList();pfMsg("Deleted the profile for "+n+". Its checklist history stays on this device.")};
 $("rf").onclick=()=>{$("f").reset();$("pf").value="";$("out").innerHTML="";navCur=-1;navSync();pfMsg("Form cleared. Saved profiles are kept.")};
-const Hh=s=>[...$("out").querySelectorAll("h2")].find(h=>(window.I18N?window.I18N.enText(h):h.textContent).startsWith(s)),NV=[["Profile",()=>$("profile")],["Checklist",()=>$("todo")],["Today",()=>Hh("Today")],["Month",()=>Hh("This month")],["Chart",()=>Hh("Chart for")],["Year",()=>Hh("Year-by-year")],["Days",()=>Hh("Best and hardest days")],["Lifestyle",()=>Hh("Modern lifestyle")],["Food",()=>Hh("Food for you")],["Remedies",()=>Hh("Daily remedies")],["Q&A",()=>Hh("Your questions")]];
+const GUIDE=!!(window.JK_FEATURES&&window.JK_FEATURES.guidance);
+const Hh=s=>[...$("out").querySelectorAll("h2")].find(h=>(window.I18N?window.I18N.enText(h):h.textContent).startsWith(s)),NV=[["Profile",()=>$("profile")],["Checklist",()=>$("todo")],["Today",()=>Hh("Today")],["Month",()=>Hh("This month")],["Chart",()=>Hh("Chart for")],["Year",()=>Hh("Year-by-year")],["Days",()=>Hh("Best and hardest days")],["Lifestyle",()=>Hh("Modern lifestyle")],["Food",()=>Hh("Food for you")],["Remedies",()=>Hh("Daily remedies")],["Q&A",()=>Hh("Your questions")],...(GUIDE?[["Career & City",()=>$("career")]]:[])];
 let navCur=-1;
 const navSync=()=>{const nv=$("nv"),bs=[...nv.children],has=!!$("out").querySelector("h2"),off=nv.offsetHeight+14;bs.forEach((b,i)=>{b.disabled=i>0&&!has});let cur=0;NV.forEach((x,i)=>{const el=x[1]();if(el&&el.getBoundingClientRect().top-off<=6)cur=i});if(cur!==navCur){navCur=cur;bs.forEach((b,i)=>b.classList.toggle("on",i===cur));const a=bs[cur];if(a)nv.scrollLeft=a.offsetLeft-nv.clientWidth/2+a.offsetWidth/2}};
 $("nv").innerHTML=NV.map((x,i)=>`<button type="button" data-i="${i}">${x[0]}</button>`).join("");
@@ -349,4 +374,5 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
  try{localStorage.setItem("jk-chart",v)}catch(x){}
  box.querySelectorAll("[data-cs]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cs===v)));
  const sc=box.querySelector(".chart"),nc=box.querySelector(".nchart");if(sc)sc.hidden=v!=="south";if(nc)nc.hidden=v!=="north";});
+window.JKCalc={calc,dasha,ants,SIGNS,sidLon};
 })();

@@ -84,6 +84,24 @@ const SCHEMA = [
      body TEXT NOT NULL,
      created BIGINT NOT NULL
    )`,
+  // Career & City Guidance: each user's confirmed details and saved results (one row per kundli profile)
+  `CREATE TABLE IF NOT EXISTS guidance (
+     user_id TEXT NOT NULL,
+     pkey TEXT NOT NULL,
+     inputs TEXT NOT NULL DEFAULT '{}',
+     fp TEXT NOT NULL DEFAULT '',
+     result TEXT,
+     updated BIGINT NOT NULL,
+     PRIMARY KEY (user_id, pkey)
+   )`,
+  // the admin's edited guidance rules (row id 1); without a row the defaults in guidance-config.json are used
+  `CREATE TABLE IF NOT EXISTS guidance_config (
+     id INTEGER PRIMARY KEY,
+     body TEXT NOT NULL,
+     version INTEGER NOT NULL,
+     updated BIGINT NOT NULL,
+     updated_by TEXT
+   )`,
   `CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_tx(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_msg_req ON messages(request_id, created)`,
   `CREATE INDEX IF NOT EXISTS idx_pay_user ON payments(user_id)`,
@@ -96,7 +114,7 @@ const SCHEMA = [
 
 // Postgres returns BIGINT and COUNT as strings; turn numeric-looking fields back into numbers.
 const NUMERIC = new Set(['created', 'last_login', 'updated', 'n', 'c', 'disabled', 'tv', 'experience', 'price', 'amount', 'fee', 'payout_at', 's',
-  'rate', 'voice_rate', 'video_rate', 'online', 'seen', 'share_phone', 'minutes', 'started', 'ended', 'max_sec', 'used_sec', 'user_seen', 'astro_seen', 'bal', 'call_at', 'call_seq']);
+  'rate', 'voice_rate', 'video_rate', 'online', 'seen', 'share_phone', 'minutes', 'started', 'ended', 'max_sec', 'used_sec', 'user_seen', 'astro_seen', 'bal', 'call_at', 'call_seq', 'version']);
 // Columns added after the first release; each is tried once and ignored if it already exists.
 const MIGRATIONS = [`ALTER TABLE requests ADD COLUMN amount INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE astrologers ADD COLUMN payout_upi TEXT NOT NULL DEFAULT ''`,
@@ -136,7 +154,9 @@ const MIGRATIONS = [`ALTER TABLE requests ADD COLUMN amount INTEGER NOT NULL DEF
   `ALTER TABLE requests ADD COLUMN call_offer TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE requests ADD COLUMN call_answer TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE requests ADD COLUMN call_at BIGINT NOT NULL DEFAULT 0`,
-  `ALTER TABLE requests ADD COLUMN call_seq INTEGER NOT NULL DEFAULT 0`];
+  `ALTER TABLE requests ADD COLUMN call_seq INTEGER NOT NULL DEFAULT 0`,
+  // which saved guidance (profile key) the user shared with this astrologer; '' = not shared
+  `ALTER TABLE requests ADD COLUMN share_guidance TEXT NOT NULL DEFAULT ''`];
 const migrate = async db => { for (const m of MIGRATIONS) { try { await db.run(m); } catch (e) { } } };
 const fixRow = r => {
   if (!r) return r;

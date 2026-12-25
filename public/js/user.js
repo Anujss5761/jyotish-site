@@ -124,15 +124,23 @@
   };
   $('alist').onclick = openRequest; $('homeastro').onclick = openRequest;
   $('rqc').onclick = () => $('rq').close();
+  // optional: share the saved Career & City guidance with the astrologer of the new request (off unless ticked)
+  const shareAfter = async id => {
+    const box = $('rqshare'); if (!box || !box.checked || !id) return;
+    try { await api('/api/requests/' + encodeURIComponent(id) + '/share-guidance', { method: 'POST', body: { on: true } }); } catch (e) { /* the request is sent; sharing can be switched on later from Requests */ }
+    box.checked = false;
+  };
   $('rqf').onsubmit = async e => {
     e.preventDefault(); $('rqs').disabled = true; $('rqmsg').textContent = '';
     try {
       if (reqMode === 'live') {
         const r = await api('/api/live', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, message: $('rqm').value, birth: birthBody() } });
+        await shareAfter(r.requestId);
         $('rq').close(); $('rqm').value = ''; openChat(r.requestId, { onClose: () => { loadReqs(); loadAstros(); } });
         return;
       }
-      await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, minutes: $('rqmin').value, medium: medium(), preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value, birth: birthBody() } });
+      const made = await api('/api/requests', { method: 'POST', body: { astrologerId: target.id, cat: $('rqcat').value, minutes: $('rqmin').value, medium: medium(), preferred: $('rqt').value, phone: $('rqp').value, message: $('rqm').value, birth: birthBody() } });
+      await shareAfter(made.requestId);
       $('rq').close(); $('rqm').value = ''; showTab('req');
     } catch (err) {
       $('rqs').disabled = false;
@@ -167,6 +175,7 @@
         ${r.status === 'pending' ? '<p class="small mut">Waiting for the astrologer to respond.</p>' : ''}
         ${r.payable ? `<p class="small"><b>The astrologer accepted.</b> Pay ${esc(rupees(r.amount))} to confirm your consultation and see their contact details.</p>` : ''}
         ${r.birth ? `<p class="small mut">Birth details sent for ${esc(r.birth.name)}.</p>` : ''}
+        ${JK_FEATURES.guidance && r.status !== 'declined' ? `<p class="small">${r.guidanceShared ? 'Your Career &amp; City guidance is shared with this astrologer.' : 'Your Career &amp; City guidance is private.'} <button type="button" class="link" data-gshare="${esc(r.id)}" data-on="${r.guidanceShared ? 0 : 1}">${r.guidanceShared ? 'Stop sharing' : 'Share it'}</button></p><p class="small err" id="gs-${esc(r.id)}" role="alert"></p>` : ''}
         ${r.status === 'confirmed' ? '<p class="small ok">Confirmed. Open the chat to agree the time with the astrologer. You can also start a video or voice call from the chat.</p>' : ''}
         ${r.status === 'active' ? '<p class="small ok">Your live chat is running.</p>' : ''}
         ${r.chat || (r.mode === 'live' && r.status === 'pending') ? `<div class="acts"><button type="button" class="btn-s" data-chat="${esc(r.id)}">${r.status === 'completed' ? 'View chat' : 'Open chat'}</button></div>` : ''}
@@ -177,6 +186,13 @@
   $('rlist').onclick = async e => {
     const ch = e.target.closest('button[data-chat]'); if (ch) return openChat(ch.dataset.chat, { onClose: loadReqs });
     const pb = e.target.closest('button[data-pay]'); if (pb) return payFor(pb.dataset.pay, pb);
+    const gs = e.target.closest('button[data-gshare]');
+    if (gs) {
+      gs.disabled = true;
+      try { await api('/api/requests/' + encodeURIComponent(gs.dataset.gshare) + '/share-guidance', { method: 'POST', body: { on: gs.dataset.on === '1' } }); await loadReqs(); }
+      catch (err) { gs.disabled = false; const m = $('gs-' + gs.dataset.gshare); if (m) m.textContent = err.message; }
+      return;
+    }
     const b = e.target.closest('button[data-c]'); if (!b) return;
     if (!(await askConfirm('Cancel this request?', 'Cancel request'))) return;
     b.disabled = true;

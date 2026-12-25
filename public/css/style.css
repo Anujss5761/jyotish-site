@@ -744,3 +744,51 @@ button.bar-user:hover{background:var(--card);box-shadow:var(--shadow-lg)}
 }
 @media(max-width:420px){.bar .brand svg{display:none}}
 @media(max-width:600px){.site-top .theme-btn{width:40px;min-width:40px;height:40px}}
+
+/* ---- Career & City Guidance (My kundli) ---- */
+#career{scroll-margin-top:64px;margin-top:28px}
+.cg-h{margin:26px 0 4px}
+.cg-prof .cg-ph{display:flex;align-items:center;gap:12px;margin-bottom:10px}.cg-prof h3{margin:0}
+.cg-rank{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc-d);font-weight:700}
+.cg-meter{margin:6px 0 12px}.cg-mt{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}.cg-mt b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.cg-meter .track{height:10px;background:var(--acc-soft);border-radius:999px;overflow:hidden}.cg-meter .track span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7c63ff,var(--acc))}
+.cg h4,.cg-prof h4,#career h4{margin:14px 0 4px;font-size:14px}
+.cg-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px}
+.cg-plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 20px}
+@media(max-width:700px){.cg-cols,.cg-plan{grid-template-columns:1fr}}
+.cg-why{margin-top:12px}.cg-why>summary{cursor:pointer;color:var(--acc);font-weight:600;min-height:44px;display:flex;align-items:center;list-style:none}
+.cg-why>summary::-webkit-details-marker{display:none}.cg-why>summary::before{content:"›";display:inline-block;margin-right:8px;transition:transform .15s}.cg-why[open]>summary::before{transform:rotate(90deg)}
+.cg-reasons{padding-left:0;list-style:none}.cg-reasons li{padding:4px 0 4px 24px;position:relative}
+.cg-plus::before,.cg-minus::before{position:absolute;left:4px;font-weight:700}.cg-plus::before{content:"+";color:var(--ok)}.cg-minus::before{content:"−";color:var(--no)}
+.cg-r{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.cg-fav{background:#dcf5e5;color:#145a32}.cg-neu{background:var(--hi);color:var(--ink2)}.cg-chal{background:#ffe7d6;color:#7a3300}
+:root[data-theme="dark"] .cg-fav{background:#14321f;color:#b5f0c8}:root[data-theme="dark"] .cg-chal{background:#3d2412;color:#ffc9a3}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .cg-fav{background:#14321f;color:#b5f0c8}:root:not([data-theme="light"]) .cg-chal{background:#3d2412;color:#ffc9a3}}
+.cg-crow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cg-city h3{margin:0 0 2px}
+.cg-sugg{list-style:none;padding:0}.cg-sugg li{padding:10px 0;border-bottom:1px solid var(--line)}
+.cg-mini{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:13px}
+.cg-cmp{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.cg-cmp select{flex:1;min-width:140px;width:auto;margin:0}.cg-cmp button{margin:0}
+.cg-tbl{width:100%;border-collapse:collapse;margin:12px 0}.cg-tbl th,.cg-tbl td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.cg-eff{padding:10px 14px;margin:8px 0;border-radius:14px;background:var(--field)}.cg-eff p{margin:2px 0}
+.cg-sumrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.cg-sum p{margin:4px 0}
+.cg-yn{gap:10px;flex-wrap:wrap}.cg-form{margin-top:12px}
+.gdlg{width:min(760px,calc(100vw - 24px));max-height:88vh}.gdlg-hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gjson{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.45;min-height:420px;white-space:pre;overflow:auto}
+
+/* ---- mantra counters and dropdown readings in the daily checklist ---- */
+.mc{margin:-4px 0 10px 40px}
+.mc-b{width:auto;margin:0;min-height:44px;padding:0 14px;gap:10px;font-size:14px;background:var(--hi);color:var(--acc-d);border:0;border-radius:999px;box-shadow:none}
+.mc-b:hover{background:var(--acc-soft);transform:none}
+.mc-n{font-variant-numeric:tabular-nums;color:var(--ink)}
+.mc-v{transition:transform .15s}.mc-b[aria-expanded=true] .mc-v{transform:rotate(180deg)}
+.mc-p{margin-top:10px;padding:16px;border-radius:16px;background:var(--field);text-align:center}
+.mc-p p{margin:0 0 10px}
+.mc-t{font-family:Mukta,sans-serif;font-size:21px;font-weight:600;line-height:1.55}
+.mc-tap{flex-direction:column;gap:0;width:132px;height:132px;margin:6px auto 12px;padding:0;border-radius:50%;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.mc-tap:active{transform:scale(.96)}
+.mc-tap b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}.mc-tap small{font-size:14px;opacity:.9}
+.mc-a{display:flex;justify-content:center;gap:10px;margin-top:12px}.mc-a button,.mc-p>.btn-s{width:auto;margin:0;min-height:44px}
+.mc-read{max-height:min(56vh,460px);overflow:auto;margin-bottom:12px;padding:0 6px;font-family:Mukta,sans-serif;font-size:18px;line-height:1.7;text-align:left}
+.mc-read h4{margin:12px 0 4px;color:var(--acc-d);font-size:16px}.mc-read ol{margin:0;padding-left:34px}.mc-read li{margin:0 0 8px}.mc-read li::marker{font-size:13px;color:var(--mut)}
+@media(max-width:480px){.mc{margin-left:0}}
