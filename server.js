@@ -313,6 +313,20 @@ app.get('/api/astro/requests/:id/guidance', need('astrologer'), wrap(async (req,
   if (!row || !row.result) return bad(res, 'The shared guidance is no longer available.', 404);
   res.json({ inputs: JSON.parse(row.inputs || '{}'), result: JSON.parse(row.result), updated: Number(row.updated) });
 }));
+// "Life now": how often users say a result was true. Only totals leave this route, never who answered or what they typed.
+app.get('/api/admin/life-stats', need('admin'), wrap(async (req, res) => {
+  const rows = await db.all("SELECT v FROM kv WHERE k='jk-life'"), out = { users: 0, now: {}, past: {} };
+  for (const r of rows) {
+    let v; try { v = JSON.parse(r.v); } catch (e) { continue; }
+    let any = false;
+    for (const m of Object.values(v || {})) for (const [id, x] of Object.entries(m || {})) {
+      const w = id.split('|')[0]; if ((w !== 'now' && w !== 'past') || !x || !/^[a-z]{3,10}$/.test(x.a) || !['y', 'p', 'n'].includes(x.v)) continue;
+      const c = out[w][x.a] = out[w][x.a] || { y: 0, p: 0, n: 0 }; c[x.v]++; any = true;
+    }
+    if (any) out.users++;
+  }
+  res.json(out);
+}));
 app.get('/api/admin/guidance/config', need('admin'), wrap(async (req, res) => {
   const g = await guidanceConfig(); res.json({ version: g.version, cfg: g.cfg, custom: g.custom, updated: g.updated });
 }));
@@ -974,7 +988,7 @@ app.use('/api', (req, res) => bad(res, 'Not found.', 404));
 const pick = (sub, name) => [path.join(__dirname, 'public', sub, name), path.join(__dirname, name)].find(f => fs.existsSync(f));
 // Every update changes VER, so browsers always load matching versions of the pages, scripts and styles
 // (an old cached script next to a new page can stop the page from loading).
-const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call', 'theme', 'places', 'mantras', 'guidance-engine', 'guidance'];
+const JS = ['common', 'auth', 'user', 'calc', 'astro', 'admin', 'hi', 'i18n', 'chat', 'call', 'theme', 'places', 'mantras', 'charts', 'life-engine', 'life-text', 'life', 'guidance-engine', 'guidance'];
 const ASSETS = [['css', 'style.css'], ...JS.map(j => ['js', j + '.js'])].map(([d, n]) => [`/${d}/${n}`, pick(d, n)]);
 const VER = crypto.createHash('sha1').update(ASSETS.map(([, f]) => f ? fs.readFileSync(f) : '').join('|')).digest('hex').slice(0, 10);
 const send = file => (req, res) => {

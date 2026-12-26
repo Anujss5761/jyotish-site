@@ -144,9 +144,9 @@ Without `DATABASE_URL` in `.env`, your computer uses a local file database (`dat
 - **Birth place:** pick a State to list its cities and towns; picking one fills latitude and longitude. Places outside the list can still be typed with their own coordinates.
 - **City data:** `public/js/places.js` is the India part of the [Countries States Cities Database](https://github.com/dr5hn/countries-states-cities-database), used under the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the credit in the file header and on the kundli form if you change it.
 
-## Career & City Guidance (paused)
+## Career & City Guidance
 
-**This section is switched off for now.** Its code and saved data are kept. To show it again, change `guidance: false` to `guidance: true` in `window.JK_FEATURES` at the top of `public/js/common.js`.
+To hide this section, change `guidance: true` to `guidance: false` in `window.JK_FEATURES` at the top of `public/js/common.js`. Saved data is kept.
 
 A section at the end of **My kundli** ("Career & City" tab). It reuses the chart that `public/js/calc.js` already calculates.
 
@@ -160,3 +160,12 @@ A section at the end of **My kundli** ("Career & City" tab). It reuses the chart
 ## Mantra counters and readings in the daily checklist
 
 `public/js/mantras.js` reads each checklist task and decides whether it needs a counter ("Chant ... 108 times") or a dropdown reading (Hanuman Chalisa, Saraswati Vandana). Counts are saved with that day's checklist. To add a new text, add it to `READ` and its name to `parse()` in that file.
+
+## Life now
+
+The first section of **My kundli**, plus a card on **Home**. It shows which areas of life may be under pressure today, past periods to compare with real life, and the next 3 years, with remedies.
+
+- **Engine:** `public/js/life-engine.js`, fixed rules only, no AI and no random numbers. It uses the birth chart, Mahadasha / Antardasha / Pratyantar, transits from the Moon and ascendant weighted by Ashtakavarga, Sade Sati and a small numerology part. Results change once a day (India time).
+- **Wording:** `public/js/life-text.js` (English). Hindi is in `hi.js`.
+- **Calibration:** `node tools/life-calibrate.js write` measures the scores over 400 sample charts and 50 years of planet positions, so "Strong pressure" shows only about 10% of the time. Run it again after changing any rule or weight. This balances the scale; it does not prove that a prediction is true.
+- **Answers:** "Yes / Partly / No" is saved in the user's account (`kv`, key `jk-life`). **Admin → Overview** shows totals only. A "No" on a current result lowers that area a little from the next day.

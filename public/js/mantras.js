@@ -4,6 +4,7 @@
   const DEV = {
     'Om Suryaya Namah': 'ॐ सूर्याय नमः', 'Om Chandraya Namah': 'ॐ चन्द्राय नमः', 'Om Angarakaya Namah': 'ॐ अङ्गारकाय नमः', 'Om Budhaya Namah': 'ॐ बुधाय नमः',
     'Om Brihaspataye Namah': 'ॐ बृहस्पतये नमः', 'Om Shukraya Namah': 'ॐ शुक्राय नमः', 'Om Shanicharaya Namah': 'ॐ शनैश्चराय नमः',
+    'Om Rahave Namah': 'ॐ राहवे नमः', 'Om Ketave Namah': 'ॐ केतवे नमः',
     'Om Namah Shivaya': 'ॐ नमः शिवाय', 'Om Namo Bhagavate Vasudevaya': 'ॐ नमो भगवते वासुदेवाय', 'Om Shri Mahalakshmyai Namah': 'ॐ श्री महालक्ष्म्यै नमः',
     'Gayatri Mantra': 'ॐ भूर्भुवः स्वः\nतत्सवितुर्वरेण्यं\nभर्गो देवस्य धीमहि\nधियो यो नः प्रचोदयात्॥'
   };

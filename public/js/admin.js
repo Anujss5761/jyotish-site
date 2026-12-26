@@ -6,7 +6,17 @@
   const list = o => Object.keys(o).length ? Object.entries(o).map(([k, v]) => `<p>${badge(k)} <b>${v}</b></p>`).join('') : '<p class="mut small">None yet.</p>';
 
   // ---- overview ----
+  // how often users say a "Life now" result was true (totals only)
+  const loadLife = async () => {
+    try {
+      const j = await api('/api/admin/life-stats'), N = { career: 'Career and work', money: 'Money and savings', love: 'Love and marriage', family: 'Family and home', health: 'Health and energy', mind: 'Mind and stress', study: 'Studies and focus', conflict: 'Obstacles and disputes' };
+      const row = (n, c) => { const t = c.y + c.p + c.n; return `<tr><td>${esc(n)}</td><td>${c.y}</td><td>${c.p}</td><td>${c.n}</td><td>${t ? Math.round((c.y + c.p / 2) / t * 100) + '%' : '—'}</td></tr>`; };
+      const tab = (h, o) => { const k = Object.keys(o); return k.length ? `<h3>${h}</h3><div class="sc"><table><tr><th>Area</th><th>Yes</th><th>Partly</th><th>No</th><th>Match</th></tr>${k.sort().map(x => row(N[x] || x, o[x])).join('')}</table></div>` : ''; };
+      $('lstat').innerHTML = j.users ? `<p>${j.users} users have answered.</p>` + tab('Past periods', j.past) + tab('Right now', j.now) : '<p class="mut">No answers yet.</p>';
+    } catch (e) { $('lstat').textContent = e.message; }
+  };
   const loadStats = async () => {
+    loadLife();
     try {
       const s = await api('/api/admin/stats');
       const r = s.roles, total = (r.user || 0) + (r.astrologer || 0);

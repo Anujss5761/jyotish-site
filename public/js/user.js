@@ -467,6 +467,7 @@
   // ---- navigation shortcuts ----
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-goto]'); if (g) { showTab(g.dataset.goto, true); return; }
+    if (e.target.closest('#open-life')) { showTab('kundli'); setTimeout(() => { const t = $('life') || $('profile'); t.scrollIntoView({ block: 'start' }); }, 30); return; }
     if (e.target.closest('#go-todo, #open-todo, #qa-todo')) { showTab('kundli'); setTimeout(() => { const t = $('todo') || $('profile'); t.scrollIntoView({ block: 'start' }); }, 30); }
   });
   $('gsearch').onsubmit = e => { e.preventDefault(); $('aq').value = $('gq').value; showTab('astro', true); };

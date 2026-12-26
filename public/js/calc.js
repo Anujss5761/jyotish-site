@@ -116,9 +116,7 @@ function report(nm,gd,r){
  const lb=v=>v>=7?"Very good":v>=6?"Good":v>=4.5?"Mixed":v>=3?"Hard":"Very hard",cell=v=>`<span class="${v>=6?"gd":v<4.5?"hd":""}">${v} ${lb(v)}</span>`;
  const ty=tb(["Year","Age","Career","Finance","Education","Relationship","Running period"],YS.map(o=>{const ms=Date.UTC(o.y,5,30),a=ANT.find(x=>x.s<=ms&&ms<x.e);return [o.y,o.y-r.u.getUTCFullYear(),...AR.map(A=>cell(o[A])),a?`${a.m}-${a.l}`:"-"]}));
  const tby=tb(["Area","Most beneficial year","Hardest year"],AR.map(A=>{const s=[...YS].sort((p,q)=>q[A]-p[A]);return [A,`${s[0].y} (${s[0][A]})`,`${s[s.length-1].y} (${s[s.length-1][A]})`]}));
- const X=i=>50+i*(560/(YRS.length-1)),Yp=v=>260-(v-1)*(230/9),CLR={Career:"var(--acc)",Finance:"var(--gold)",Education:"#1f9e8f",Relationship:"#d6457a"};
- const gsv=[1,3,5,7,10].map(v=>`<line x1="50" x2="610" y1="${Yp(v)}" y2="${Yp(v)}" stroke="var(--line)"/><text x="40" y="${Yp(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`).join("")+YRS.map((y,i)=>i%2?"":`<text x="${X(i)}" y="282" text-anchor="middle" font-size="11" fill="var(--mut)">${y}</text>`).join("")+AR.map(A=>`<polyline fill="none" stroke="${CLR[A]}" stroke-width="2.5" points="${YS.map((o,i)=>X(i)+","+Yp(o[A])).join(" ")}"/>`+YS.map((o,i)=>`<circle cx="${X(i)}" cy="${Yp(o[A])}" r="3" fill="${CLR[A]}"/>`).join("")).join("");
- const gs=`<div class="card gr"><svg viewBox="0 0 640 292" width="100%" role="img" aria-label="Line graph of yearly scores for career, finance, education and relationship">${gsv}</svg><p>${AR.map(A=>`<span class="tag" style="border-left:4px solid ${CLR[A]}">${A}</span>`).join(" ")}</p></div>`;
+ const gs=`<div class="card gr ch" id="ychart"></div>`;
  const DAILY={Sun:["Sunrise","Offer water to the rising Sun, then Aditya Hridayam or Gayatri 21 times","Respect or help your father or a senior","Skipping breakfast and morning light"],Moon:["Before sleep","Om Namah Shivaya 108 times; warm milk; sleep before 10:30 PM","Call or help your mother; give water to someone","Late nights and alcohol"],Mars:["Evening","Hanuman Chalisa once; 20 minutes of exercise","Help with a physical task or share food","Anger and arguments"],Mercury:["Morning, before study","Saraswati Vandana; read aloud for 10 minutes","Teach or explain something to a student","Careless speech; signing unread papers"],Jupiter:["Morning","Vishnu Sahasranama, or Om Namo Bhagavate Vasudevaya 108 times","Feed someone; respect a teacher","Wasting food; skipping meals"],Venus:["Evening","Shri Sukta or a Lakshmi mantra; tidy your space","Help a woman or a family member at home","Impulse spending"],Saturn:["Evening","Hanuman Chalisa or Shani mantra; finish one pending task","Help an elder or a worker; feed a stray dog","Laziness and cutting corners"]};
  const dr=(role,n,k)=>[role,n,`${REM[n][0]}, ${k} times`,DAILY[n][0],DAILY[n][1],DAILY[n][2],DAILY[n][3]];
  const tdy=tb(["Role","Planet","Mantra","Best time","Daily practice","Help someone","Avoid"],[...weak.map(n=>dr("Weakest",n,108)),...strong.map(n=>dr("Strongest",n,21))]);
@@ -148,8 +146,7 @@ function report(nm,gd,r){
  const tmo=tb(["Aspect","Month average","Best day","Hardest day","Trend"],TA.map(([A],i)=>{const s=[...MD].sort((a,b)=>b.p[i]-a.p[i]),h=Math.floor(nd/2),f=MD.slice(0,h).reduce((a,x)=>a+x.p[i],0)/h,l=MD.slice(h).reduce((a,x)=>a+x.p[i],0)/(nd-h),v=Math.round(MD.reduce((a,x)=>a+x.p[i],0)/nd);return [A,cellP(v),`${s[0].d} ${mname} (${s[0].p[i]}%)`,`${s[nd-1].d} ${mname} (${s[nd-1].p[i]}%)`,l-f>3?"Rising":f-l>3?"Easing":"Steady"]}));
  const wk=[[1,7],[8,14],[15,21],[22,nd]].map(([a,b])=>{const xs=MD.filter(x=>x.d>=a&&x.d<=b),av=TA.map((_,i)=>Math.round(xs.reduce((s,x)=>s+x.p[i],0)/xs.length)),o=Math.round(av.reduce((s,x)=>s+x,0)/av.length);return {a,b,o,bi:TA[av.indexOf(Math.max(...av))][0],li:TA[av.indexOf(Math.min(...av))][0]}});
  const twk=tb(["Week","Dates","Overall","Best focus","Go gently with"],wk.map((w,i)=>[`Week ${i+1}`,`${w.a}-${w.b} ${mname}`,cellP(w.o),w.bi,w.li]));
- const CM={Overall:"var(--ink)",Career:"var(--acc)",Finance:"var(--gold)",Relationship:"#d6457a"},Xm=i=>50+i*(560/(nd-1)),Yq=v=>260-v/100*230;
- const gm=`<div class="card gm"><svg viewBox="0 0 640 292" width="100%" role="img" aria-label="Line graph of daily scores this month">${[20,40,60,80].map(v=>`<line x1="50" x2="610" y1="${Yq(v)}" y2="${Yq(v)}" stroke="var(--line)"/><text x="40" y="${Yq(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`).join("")}${MSD.map((o,i)=>(o.d===1||o.d%5===0)?`<text x="${Xm(i)}" y="282" text-anchor="middle" font-size="11" fill="var(--mut)">${o.d}</text>`:"").join("")}${Object.keys(CM).map(A=>`<polyline fill="none" stroke="${CM[A]}" stroke-width="${A==="Overall"?3.5:2}" points="${MSD.map((o,i)=>Xm(i)+","+Yq(o[A])).join(" ")}"/>`).join("")}</svg><p>${Object.keys(CM).map(A=>`<span class="tag" style="border-left:4px solid ${CM[A]}">${A}</span>`).join(" ")}</p></div>`;
+ const gm=`<div class="card gm ch" id="mchart"></div>`;DAYSC=scAt;
  const w0=weak[0],w1=weak[1],s0=strong[0],s1=strong[1];
  // ---- day-by-day table for this month, with a remedy for each day ----
  const TARA_N=["Janma","Sampat","Vipat","Kshema","Pratyak","Sadhaka","Naidhana","Mitra","Ati-mitra"],TARA_D={3:"jaggery",5:"salt",7:"black sesame"};
@@ -219,14 +216,31 @@ $("f").addEventListener("submit",e=>{
   const [y,m,d]=$("d").value.split("-").map(Number),[hh,mm]=$("t").value.split(":").map(Number),la=+$("la").value,lo=+$("lo").value,tz=+$("tz").value;
   if(Math.abs(la)>90||Math.abs(lo)>180)throw new Error("Latitude must be within ±90 and longitude within ±180.");
   const dt=Date.UTC(y,m-1,d,hh,mm),cr=calc(dt,la,lo,tz);
-  o.innerHTML='<button type="button" id="dl" hidden>Download PDF report</button><p id="dlm" class="small err"></p>'+report($("n").value.trim(),$("g").value,cr)+(GUIDE?'<section id="career" class="cg" aria-live="polite"></section>':"");
-  syncDl();todoInit2();navCur=-1;navSync();o.scrollIntoView({behavior:"smooth"});
+  o.innerHTML='<button type="button" id="dl" hidden>Download PDF report</button><p id="dlm" class="small err"></p><section id="life" class="ln"></section>'+report($("n").value.trim(),$("g").value,cr)+(GUIDE?'<section id="career" class="cg" aria-live="polite"></section>':"");
+  drawCharts(cr.u.getUTCFullYear());syncDl();todoInit2();navCur=-1;navSync();o.scrollIntoView({behavior:"smooth"});
   // hand the finished chart to the Career & City Guidance section (guidance.js)
   window.JK_CHART={L:cr.L,asc:cr.asc,birthUT:cr.u.getTime(),dt,lat:la,lon:lo,tz,name:$("n").value.trim(),dob:$("d").value,tob:$("t").value,place:$("p").value.trim(),state:$("st")?$("st").value:"",nd:$("nd")?$("nd").value:"true",ta:$("ta")?$("ta").value:"exact"};
   document.dispatchEvent(new CustomEvent("jk:chart",{detail:window.JK_CHART}));
  }catch(x){o.innerHTML=`<p class="err">${esc(x.message)}</p>`}
 });
-let DLN=null,YSD=[],MSD=[],TODOI=[];
+let DLN=null,YSD=[],MSD=[],TODOI=[],DAYSC=null;
+// the two interactive charts (drawn by charts.js) from the same scores as the tables
+function drawCharts(birthYear){
+ if(!window.JKCharts)return;const now=new Date(),Y=now.getFullYear(),Mo=now.getMonth(),sc=DAYSC,memo={},avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+ const days=(y,m)=>memo[y+"-"+m]=memo[y+"-"+m]||Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>{const p=sc(new Date(y,m,i+1,12).getTime());return {d:i+1,v:{Overall:avg(p),Career:p[1],Finance:p[2],Relationship:p[3]}}});
+ const mn=(y,m,s)=>new Date(y,m,1).toLocaleDateString("en-IN",{month:s?"short":"long"}).replace(/^Sept$/,"Sep");
+ const word=v=>v>=70?"Very favourable":v>=58?"Favourable":v>=45?"Balanced":v>=32?"Needs care":"Difficult";
+ if($("mchart"))JKCharts.mount($("mchart"),{areas:{Overall:"var(--ink)",Career:"var(--acc)",Finance:"var(--gold)",Relationship:"#d6457a"},max:100,good:58,low:45,unit:v=>v+"%",word,start:"month",aria:"Chart of daily or monthly scores",now:{month:"Today",year:"This month"},
+  views:[["month","Days of a month"],["year","Months of a year"]],hint:"Higher is better. Tap any part of the chart to read it. Zoom in with + and slide sideways.",
+  get(st){
+   if(st.view==="month"){const t=new Date(Y,Mo+st.off,1),y=t.getFullYear(),m=t.getMonth();return {title:`${mn(y,m)} ${y}`,first:t.getDay(),prev:y>Y-5||m>0,next:y<Y+10,items:days(y,m).map(x=>({id:"d"+x.d,label:String(x.d),short:`${x.d} ${mn(y,m,1)}`,full:new Date(y,m,x.d).toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"}),v:x.v,now:!st.off&&x.d===now.getDate(),action:st.off?"":"See this day’s remedy",act(){const r=document.querySelector(`tr[data-dx="dx${x.d}"]`);if(r){if(r.getAttribute("aria-expanded")!=="true")r.click();r.scrollIntoView({block:"center",behavior:"smooth"})}}}))}}
+   const y=Y+st.off;return {title:String(y),prev:y>Y-5,next:y<Y+10,items:Array.from({length:12},(_,m)=>{const D=days(y,m),v={};for(const a of["Overall","Career","Finance","Relationship"])v[a]=avg(D.map(x=>x.v[a]));const g=D.filter(x=>x.v.Overall>=58).length,b=D.filter(x=>x.v.Overall<45).length;
+    return {id:"m"+m,label:mn(y,m,1),full:`${mn(y,m)} ${y}`,v,now:y===Y&&m===Mo,more:`<span>${g} good days and ${b} days to go gently.</span>`,action:"Open this month",act:()=>({view:"month",off:(y-Y)*12+m-Mo})}})}
+  }});
+ if($("ychart"))JKCharts.mount($("ychart"),{areas:{Overall:"var(--ink)",Career:"var(--acc)",Finance:"var(--gold)",Education:"#1f9e8f",Relationship:"#d6457a"},max:10,good:6,low:4.5,unit:v=>v+" / 10",word:v=>v>=7?"Very good":v>=6?"Good":v>=4.5?"Mixed":v>=3?"Hard":"Very hard",start:"years",aria:"Chart of yearly scores",now:{years:"This year"},views:[["years","Years"]],
+  ranges:[{id:"5",label:"5 years"},{id:"10",label:"10 years"},{id:"all",label:"All years"}],hint:"Higher is better. Tap any part of the chart to read it. Zoom in with + and slide sideways.",
+  get(st){const L=st.range==="all"?YSD:YSD.slice(0,+st.range);return {title:`${L[0].y} to ${L[L.length-1].y}`,items:L.map(o=>{const A=["Career","Finance","Education","Relationship"];return {id:"y"+o.y,label:String(o.y),full:String(o.y),now:o.y===Y,v:{Overall:+(A.reduce((x,a)=>x+o[a],0)/4).toFixed(1),...Object.fromEntries(A.map(a=>[a,o[a]]))},more:o.y>birthYear?`<span>You will be about ${o.y-birthYear} years old.</span>`:""}})}}});
+}
 const sidLon=(n,ms)=>{const v=Astronomy.GeoVector(Astronomy.Body[n],Astronomy.MakeTime(new Date(ms)),true),e0=23.4392911*Math.PI/180;return norm(Math.atan2(v.y*Math.cos(e0)+v.z*Math.sin(e0),v.x)*180/Math.PI-23.853)};
 const syncDl=()=>{const b=$("dl");if(b)b.hidden=!DLN};
 DLN={save:async({filename,data})=>{const a=document.createElement("a"),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return{status:"saved"}}};
@@ -276,7 +290,7 @@ function makePdf(){
    for(const t of items){for(const ln of doc.splitTextToSize(t,CW-6)){ensure(5);doc.text(ln,M+4,y+3);y+=4.4}y+=1}}
   y+=4};
  for(const el of $("out").children){
-  if(el.id==="career")continue;
+  if(el.id==="career"||el.id==="life")continue;
   if(el.tagName==="H2"){ensure(16);doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(...IND);doc.text(clean(el.textContent),M,y+5);doc.setDrawColor(...GOLD);doc.setLineWidth(.5);doc.line(M,y+7,M+CW,y+7);y+=12}
   else if(el.classList.contains("chart")){if(!el.hidden)chart(el)}
   else if(el.classList.contains("nchart")){if(!el.hidden)nchart(el)}
@@ -345,6 +359,9 @@ function todoInit2(){
  box.addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id)return;day.done[id]=e.target.checked;draw()});
  box.addEventListener("submit",e=>{e.preventDefault();const v=$("nt").value.trim();if(v){S.custom.push({id:"c"+Date.now(),t:v});draw()}});
  box.addEventListener("click",e=>{if(mcClick(e))return;const r=e.target.dataset&&e.target.dataset.rm;if(r){S.custom=S.custom.filter(c=>c.id!==r);Object.values(S.days).forEach(d=>delete d.done[r]);draw();return}if(e.target.id==="rs"){day.done={};day.c={};draw()}});
+ // used by "Life now" to add a remedy to this checklist
+ window.jkHasTask=t=>TODOI.some(x=>x[1]===t)||S.custom.some(c=>c.t===t);
+ window.jkAddTask=t=>{if(window.jkHasTask(t))return false;S.custom.push({id:"c"+Date.now(),t:String(t).slice(0,120)});draw();return true};
  draw();
 }
 const PF="jk-profiles",PI=["n","g","d","t","ta","st","p","la","lo","tz","nd"],pfAll=()=>lsG(PF)||[],pfMsg=t=>{$("pm").textContent=t},pfFill=o=>{PI.forEach(i=>{if(o[i]!==undefined&&$(i))$(i).value=o[i]});if(window.jkFillCities)jkFillCities("")};
@@ -354,7 +371,7 @@ $("pf").onchange=()=>{const x=pfAll()[$("pf").value];if(x){pfFill(x);lsS("jk-act
 $("dp").onclick=()=>{const i=$("pf").value;if(i===""){pfMsg("Choose a saved profile first.");return}const a=pfAll(),n=a[i].n;a.splice(i,1);lsS(PF,a);pfList();pfMsg("Deleted the profile for "+n+". Its checklist history stays on this device.")};
 $("rf").onclick=()=>{$("f").reset();$("pf").value="";$("out").innerHTML="";navCur=-1;navSync();pfMsg("Form cleared. Saved profiles are kept.")};
 const GUIDE=!!(window.JK_FEATURES&&window.JK_FEATURES.guidance);
-const Hh=s=>[...$("out").querySelectorAll("h2")].find(h=>(window.I18N?window.I18N.enText(h):h.textContent).startsWith(s)),NV=[["Profile",()=>$("profile")],["Checklist",()=>$("todo")],["Today",()=>Hh("Today")],["Month",()=>Hh("This month")],["Chart",()=>Hh("Chart for")],["Year",()=>Hh("Year-by-year")],["Days",()=>Hh("Best and hardest days")],["Lifestyle",()=>Hh("Modern lifestyle")],["Food",()=>Hh("Food for you")],["Remedies",()=>Hh("Daily remedies")],["Q&A",()=>Hh("Your questions")],...(GUIDE?[["Career & City",()=>$("career")]]:[])];
+const Hh=s=>[...$("out").querySelectorAll("h2")].find(h=>(window.I18N?window.I18N.enText(h):h.textContent).startsWith(s)),NV=[["Profile",()=>$("profile")],["Life now",()=>$("life")],["Checklist",()=>$("todo")],["Today",()=>Hh("Today")],["Month",()=>Hh("This month")],["Chart",()=>Hh("Chart for")],["Year",()=>Hh("Year-by-year")],["Days",()=>Hh("Best and hardest days")],["Lifestyle",()=>Hh("Modern lifestyle")],["Food",()=>Hh("Food for you")],["Remedies",()=>Hh("Daily remedies")],["Q&A",()=>Hh("Your questions")],...(GUIDE?[["Career & City",()=>$("career")]]:[])];
 let navCur=-1;
 const navSync=()=>{const nv=$("nv"),bs=[...nv.children],has=!!$("out").querySelector("h2"),off=nv.offsetHeight+14;bs.forEach((b,i)=>{b.disabled=i>0&&!has});let cur=0;NV.forEach((x,i)=>{const el=x[1]();if(el&&el.getBoundingClientRect().top-off<=6)cur=i});if(cur!==navCur){navCur=cur;bs.forEach((b,i)=>b.classList.toggle("on",i===cur));const a=bs[cur];if(a)nv.scrollLeft=a.offsetLeft-nv.clientWidth/2+a.offsetWidth/2}};
 $("nv").innerHTML=NV.map((x,i)=>`<button type="button" data-i="${i}">${x[0]}</button>`).join("");
@@ -374,5 +391,5 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
  try{localStorage.setItem("jk-chart",v)}catch(x){}
  box.querySelectorAll("[data-cs]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cs===v)));
  const sc=box.querySelector(".chart"),nc=box.querySelector(".nchart");if(sc)sc.hidden=v!=="south";if(nc)nc.hidden=v!=="north";});
-window.JKCalc={calc,dasha,ants,SIGNS,sidLon};
+window.JKCalc={calc,dasha,ants,SIGNS,sidLon,DL,DY,REM};
 })();
